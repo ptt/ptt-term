@@ -70,6 +70,68 @@ export function parseListRow(str) {
   return regex.test(str);
 }
 
+// Left captions of the modern pttbbs footer bar (vs_footer / vs_cmd_bar).
+// 主功能表 and 文摘列表 are kept for servers running older pttbbs.
+export const MENU_CAPTIONS = new Set([
+  '主選單',
+  '主功能表',
+  '系統維護',
+  '電子郵件',
+  '聊天說話',
+  '個人設定',
+  '工具程式',
+  '休閒遊樂',
+  '量販商店',
+  '休閒棋院',
+  '天使公會',
+  '熱門話題',
+  '統計資訊',
+  '金錢管理',
+  '記錄管理',
+  '個人檔案',
+  '個人記錄',
+  '名單編輯',
+]);
+
+export const LIST_CAPTIONS = new Set([
+  '分類看板',
+  '我的最愛',
+  '看板列表',
+  '文章列表',
+  '信件列表',
+  '文摘列表',
+  '系列文章',
+  '精華列表',
+  '精華管理',
+  '標記項目',
+  '休閒聊天',
+  '頁面瀏覽',
+  '編輯歷史',
+  '已刪檔案',
+  '推文管理',
+  '系統檔案',
+  '看板設定',
+  '看板資訊',
+  '偏好設定',
+  '瀏覽資料',
+  '註冊審核',
+  '操作說明',
+  '個人化設定',
+  '範本設定',
+  '檢舉推文',
+  '檢舉留言',
+  '評分明細',
+]);
+
+export const EDITING_CAPTION = '編輯文章';
+
+export function getFooterCaption(rowText) {
+  if (!rowText) return null;
+  // Drop a mode suffix, e.g. 看板設定(唯讀).
+  const m = /^ ([^\s(]{2,6})(?:\([^\s)]*\))? /.exec(rowText);
+  return m ? m[1] : null;
+}
+
 
 export class PttSite extends BaseSite {
   constructor() {
@@ -108,6 +170,10 @@ export class PttSite extends BaseSite {
     let firstRowText = termBuf.getRowText(0, 0, cols);
     let lastRowText = termBuf.getRowText(lastRowNum, 0, cols);
 
+    if (MENU_CAPTIONS.has(getFooterCaption(lastRowText))) {
+      return true;
+    }
+
     const isMenuTitle =
       firstRowText.indexOf('【主功能表】') === 0 ||
       firstRowText.indexOf('【分類看板】') === 0 ||
@@ -136,6 +202,10 @@ export class PttSite extends BaseSite {
     // or on the bottom prompt line (cur_y === lastRowNum)
     if (termBuf.cur_x !== undefined && termBuf.cur_x >= 19 && termBuf.cur_y !== lastRowNum) {
       return false;
+    }
+
+    if (LIST_CAPTIONS.has(getFooterCaption(termBuf.getRowText(lastRowNum, 0, cols)))) {
+      return true;
     }
 
     let row0Text = termBuf.getRowText(0, 0, cols);
@@ -167,7 +237,8 @@ export class PttSite extends BaseSite {
     let lastRowNum = this.getLastRowNum(termBuf);
     let cols = termBuf.cols;
     let lastRowText = termBuf.getRowText(lastRowNum, 0, cols);
-    return lastRowText.indexOf(' 編輯文章  (^Z/F1)說明 (^P/^G)插入符號/範本 (^X/^Q)離開') === 0;
+    return getFooterCaption(lastRowText) === EDITING_CAPTION ||
+      lastRowText.indexOf(' 編輯文章  (^Z/F1)說明 (^P/^G)插入符號/範本 (^X/^Q)離開') === 0;
   }
 
   parseReadingStatus(rowText, termBuf) {

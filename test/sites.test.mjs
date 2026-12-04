@@ -3625,9 +3625,9 @@ test('PttSite parseListRow and isMenuScreen recognize modern PTT show_status bar
   }
 });
 
-test('Ptt2Site determines MENU, LIST, EDITING, and READING states directly from footer bar', () => {
-  const ptt2 = getSite('ptt2');
-  assert.equal(ptt2.name, 'ptt2');
+for (const siteName of ['ptt', 'ptt2']) test(`${siteName} site determines MENU, LIST, and EDITING states directly from footer bar`, () => {
+  const ptt2 = getSite(siteName);
+  assert.equal(ptt2.name, siteName);
 
   const makeMockTerm = (lastRow, cur_x = 1, cur_y = 5) => ({
     rows: 24,
@@ -3640,6 +3640,7 @@ test('Ptt2Site determines MENU, LIST, EDITING, and READING states directly from 
 
   // 1. MENU detection purely by footer bar ("M/D 週X HH:MM |")
   const menuFooters = [
+    ' 主選單 Valentines       9/20 週日 17:48 | hungte | 線上12345人        (h)說明 ',
     ' 主功能表 Valentines     9/20 週日 17:48 | hungte | 線上12345人        (h)說明 ',
     ' 休閒遊樂                9/20 週日 8:05 | guest | 線上1人   (←)回到上層 (h)說明 ',
     ' 統計資訊                12/31 週日 23:59 | sysop           (←)回到上層 (h)說明 ',
@@ -3656,6 +3657,8 @@ test('Ptt2Site determines MENU, LIST, EDITING, and READING states directly from 
     ' 看板列表  (s)搜尋 (c)新文章 (f)加入最愛                        (←)離開 (h)說明 ',
     ' 休閒聊天  (t)聊天 (q)查詢 (w)水球                              (←)離開 (h)說明 ',
     ' 操作說明  (↑)上移 (↓)下移 (Enter)執行                                (q/←)離開',
+    ' 看板設定(唯讀)  (e)編輯 (Enter)查看                            (←)離開 (h)說明 ',
+    ' 個人化設定  (Enter)切換/修改                                   (←)離開 (h)說明 ',
   ];
   for (const footer of listFooters) {
     const term = makeMockTerm(footer, 1, 5);
