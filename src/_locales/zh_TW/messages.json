@@ -940,5 +940,41 @@
   },
   "pwa_prompt_btn_not_needed": {
     "message": "我不需要"
+  },
+  "plugin_blacklist_title": {
+    "message": "黑名單"
+  },
+  "plugin_blacklist_desc": {
+    "message": "遮蔽黑名單帳號的文章與推文，以及標題含指定關鍵字的文章。開啟後可在作者或推文上按右鍵加入。只影響本機顯示。"
+  },
+  "options_blacklistUsers_title": {
+    "message": "黑名單帳號"
+  },
+  "options_blacklistUsers_placeholder": {
+    "message": "輸入帳號"
+  },
+  "options_blacklistUsers_empty": {
+    "message": "尚未加入任何帳號。"
+  },
+  "options_blacklistTitles_title": {
+    "message": "標題關鍵字"
+  },
+  "options_blacklistTitles_placeholder": {
+    "message": "輸入標題關鍵字"
+  },
+  "options_blacklistTitles_empty": {
+    "message": "尚未加入任何關鍵字。"
+  },
+  "cmenu_blacklistAdd": {
+    "message": "加入黑名單"
+  },
+  "cmenu_blacklistRemove": {
+    "message": "從黑名單移除"
+  },
+  "blacklist_articleNotice": {
+    "message": "（本文已被黑名單）"
+  },
+  "blacklist_commentNotice": {
+    "message": "（推文已被黑名單）"
   }
 }

@@ -620,6 +620,15 @@ export class TermView extends EventEmitter {
     }
   }
 
+  /**
+   * Set a hook that may replace whole rows right before they are drawn. It gets
+   * all rows and returns an array of the same length; the buffer is not changed.
+   * @param {((lines: TermChar[][]) => TermChar[][])|null} decorator
+   */
+  setLineDecorator(decorator) {
+    this._lineDecorator = typeof decorator === 'function' ? decorator : null;
+  }
+
   update() {
     this.redraw(false);
   }
@@ -633,8 +642,16 @@ export class TermView extends EventEmitter {
     const changedRows = [];
 
     const lines = this.buf.lines;
+    const displayLines = this._lineDecorator ? this._lineDecorator(lines) : lines;
+    const wasDecorated = this._decoratedRows || [];
+    this._decoratedRows = this._lineDecorator
+      ? displayLines.map((line, row) => line !== lines[row])
+      : null;
     for (let row = 0; row < rows; ++row) {
-      if (lineChangeds[row] === false && !force)
+      // A row may also be replaced or restored because of a change in other rows.
+      const decorationChanged =
+        Boolean(wasDecorated[row]) !== Boolean(this._decoratedRows?.[row]);
+      if (lineChangeds[row] === false && !force && !decorationChanged)
         continue;
 
       changedLineHtmlStrs.push(lines[row]);
@@ -647,7 +664,7 @@ export class TermView extends EventEmitter {
         : 0;
       const currentFontSize = this.fontSizePx || (this.chw ? this.chw * 2 : this.chh);
       const screenInst = renderScreen(
-        /* For Screen#componentDidUpdate */lines.slice(),
+        /* For Screen#componentDidUpdate */displayLines.slice(),
         currentFontSize,
         /* showsLinkPreview */false,
         this.enableLinkHoverPreview,

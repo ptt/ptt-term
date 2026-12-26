@@ -37,6 +37,7 @@ const initialState = {
   anchorRect: null,
   contextOnUrl: "",
   aElement: undefined,
+  targetPos: null,
   selectedText: "",
   urlEnabled: false,
   normalEnabled: false,
@@ -465,6 +466,15 @@ export class ContextMenu extends React.Component {
         .replace(/\u00a0/g, " ");
     }
     const urlEnabled = !!contextOnUrl;
+    const targetPos = {
+      x: pageX,
+      y: pageY,
+      element:
+        targetEl ||
+        (typeof document !== "undefined" &&
+          document.elementFromPoint?.(pageX, pageY)) ||
+        null,
+    };
     const normalEnabled = !urlEnabled && !selectedText;
     const selEnabled = Boolean(selectedText);
 
@@ -476,6 +486,7 @@ export class ContextMenu extends React.Component {
       anchorRect: null,
       contextOnUrl,
       aElement,
+      targetPos,
       selectedText,
       urlEnabled,
       normalEnabled,
@@ -559,6 +570,7 @@ export class ContextMenu extends React.Component {
       selEnabled,
       selectedText,
       contextOnUrl: this.state.contextOnUrl,
+      targetPos: this.state.targetPos,
       isTouchDevice,
     };
 
@@ -586,7 +598,7 @@ export class ContextMenu extends React.Component {
 
       const label =
         typeof item.label === "function"
-          ? item.label(app)
+          ? item.label(app, menuContext)
           : item.label || item.id;
 
       pluginItems.push({
@@ -604,6 +616,7 @@ export class ContextMenu extends React.Component {
               event,
               closeMenu: () => this.handleHide(),
               state: this.state,
+              menuContext,
             });
           }
         },

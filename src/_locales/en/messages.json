@@ -940,5 +940,41 @@
   },
   "pwa_prompt_btn_not_needed": {
     "message": "No Thanks"
+  },
+  "plugin_blacklist_title": {
+    "message": "Blacklist"
+  },
+  "plugin_blacklist_desc": {
+    "message": "Mask articles and comments by blacklisted users, and articles whose title contains a keyword. When enabled, right-click an author or a comment to add the user. Only affects what is shown on this device."
+  },
+  "options_blacklistUsers_title": {
+    "message": "Blacklisted users"
+  },
+  "options_blacklistUsers_placeholder": {
+    "message": "Enter a user ID"
+  },
+  "options_blacklistUsers_empty": {
+    "message": "No users added yet."
+  },
+  "options_blacklistTitles_title": {
+    "message": "Title keywords"
+  },
+  "options_blacklistTitles_placeholder": {
+    "message": "Enter a title keyword"
+  },
+  "options_blacklistTitles_empty": {
+    "message": "No keywords added yet."
+  },
+  "cmenu_blacklistAdd": {
+    "message": "Add to blacklist"
+  },
+  "cmenu_blacklistRemove": {
+    "message": "Remove from blacklist"
+  },
+  "blacklist_articleNotice": {
+    "message": "(Blacklisted article)"
+  },
+  "blacklist_commentNotice": {
+    "message": "(Blacklisted comment)"
   }
 }

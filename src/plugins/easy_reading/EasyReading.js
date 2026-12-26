@@ -833,6 +833,12 @@ export class EasyReading extends PluginBase {
   updatePage(changedLineHtmlStrs) {
     if (this.enabled) {
       this.populatePage();
+      if (this.isActive()) {
+        this.app?.emit?.('term:easy-reading:update', {
+          content: this.content,
+          lines: this.pageLines,
+        });
+      }
     } else if (this.isActive()) {
       this.hide();
     }

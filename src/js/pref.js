@@ -138,6 +138,7 @@ export const PLUGIN_PREF_KEY_MAP = {
   login_assist: "enableLoginAssist",
   auto_login: "enableLoginAssist",
   auto_wrap: "enableAutoWrap",
+  blacklist: "enableBlacklist",
   easy_reading: "enableEasyReading",
   fps_meter: "enableFpsMeter",
   input_helper: "enableInputHelper",

@@ -16,6 +16,7 @@ import * as touchDebugHudModule from './touch_debug_hud/index.js';
 import * as loginAssistModule from './login_assist/index.js';
 import * as pwaPromptModule from './pwa_prompt/index.js';
 import * as virtualKeyboardModule from './virtual_keyboard/index.js';
+import * as blacklistModule from './blacklist/index.js';
 
 export const {
   EasyReading,
@@ -46,6 +47,8 @@ export const {
   TouchUIPlugin,
 } = virtualKeyboardModule;
 
+export const { Blacklist, BlacklistPlugin } = blacklistModule;
+
 export { PluginBase } from './PluginBase.js';
 
 export const PLUGIN_GROUPS = [
@@ -61,7 +64,7 @@ export const PLUGIN_GROUPS = [
     titleKey: 'plugin_group_bbs',
     title: 'Taiwan BBS',
     color: '#34c759',
-    pluginIds: ['easy_reading', 'login_assist', 'auto_wrap', 'anti_idle', 'mouse_browsing', 'live_update'],
+    pluginIds: ['easy_reading', 'login_assist', 'auto_wrap', 'anti_idle', 'mouse_browsing', 'live_update', 'blacklist'],
   },
   {
     id: 'debug',
@@ -85,6 +88,7 @@ export const PLUGIN_GROUP_MAP = {
   auto_wrap: 'bbs',
   mouse_browsing: 'bbs',
   live_update: 'bbs',
+  blacklist: 'bbs',
   fps_meter: 'debug',
   touch_debug_hud: 'debug',
   packet_dump: 'debug',
@@ -157,6 +161,7 @@ export const BUILTIN_PLUGINS = [
   PacketDump,
   VirtualKeyboardPlugin,
   PwaPromptPlugin,
+  Blacklist,
 ].filter(Boolean);
 
 registerPluginPrefs(BUILTIN_PLUGINS);
