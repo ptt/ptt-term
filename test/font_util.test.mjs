@@ -95,8 +95,9 @@ test("parseFontList and serializeFontList round-trip without data loss", () => {
 
 test("PRESET_FONTS includes standard terminal fonts", () => {
   assert(PRESET_FONTS.includes("Sarasa TWBBS"));
+  assert(PRESET_FONTS.includes("PieTTY BBS Mono"));
   assert(PRESET_FONTS.includes("MingLiu"));
-  assert(PRESET_FONTS.includes("SymMingLiu"));
+  assert(!PRESET_FONTS.includes("SymMingLiu"));
   assert(PRESET_FONTS.includes("Noto Sans Mono CJK TC"));
   assert(PRESET_FONTS.includes("Noto Sans CJK TC"));
   assert(PRESET_FONTS.includes("monospace"));
@@ -131,8 +132,9 @@ test("isFontAvailable verifies whether a font family is installed via canvas mea
   assert.equal(isFontAvailable("細明體", mockCanvas), true);
   assert.equal(isFontAvailable("NonExistentFont123", mockCanvas), false);
   assert.equal(isFontAvailable("monospace", mockCanvas), true);
-  assert.equal(isFontAvailable("SymMingLiu", mockCanvas), true);
+  assert.equal(isFontAvailable("PieTTY BBS Mono", mockCanvas), true);
   assert.equal(isFontAvailable("Sarasa TWBBS", mockCanvas), true);
+  assert.equal(isFontAvailable("SymMingLiu", mockCanvas), false);
   assert.equal(isFontAvailable("", mockCanvas), false);
 
   let capturedFonts = [];
@@ -151,10 +153,10 @@ test("isFontAvailable verifies whether a font family is installed via canvas mea
   );
 
   const filtered = filterAvailableFonts(
-    ["MingLiu", "Cubic 11", "NonExistentFont123", "SymMingLiu", "monospace"],
+    ["MingLiu", "Cubic 11", "NonExistentFont123", "PieTTY BBS Mono", "monospace"],
     mockCanvas,
   );
-  assert.deepEqual(filtered, ["Cubic 11", "SymMingLiu", "monospace"]);
+  assert.deepEqual(filtered, ["Cubic 11", "PieTTY BBS Mono", "monospace"]);
 });
 
 test("FontManager renders 3-slot selectors, live preview, device font query, and custom font validation", () => {
@@ -224,7 +226,11 @@ test("resolveFontStacks, extractFontSlotsFromFontFace, and isBbsSymbolChar separ
   assert(PRESET_CJK_FONTS.includes("BiauKaiTC"));
   assert(PRESET_ASCII_FONTS.includes("Sarasa TWBBS"));
   assert(PRESET_ASCII_FONTS.includes("Menlo"));
-  assert.deepEqual(SYMBOL_FONT_OPTIONS, ["Sarasa TWBBS", "SymMingLiu", "none"]);
+  assert.deepEqual(SYMBOL_FONT_OPTIONS, [
+    "Sarasa TWBBS",
+    "PieTTY BBS Mono",
+    "none",
+  ]);
 
   // Distinct CJK + ASCII + Symbol slots
   const stacks = resolveFontStacks({
@@ -256,7 +262,15 @@ test("resolveFontStacks, extractFontSlotsFromFontFace, and isBbsSymbolChar separ
   );
   assert.deepEqual(
     extractFontSlotsFromFontFace("Consolas, SymMingLiu, 'Heiti TC', monospace"),
-    { fontCjk: "Heiti TC", fontAscii: "Consolas", fontSymbol: "SymMingLiu" },
+    { fontCjk: "Heiti TC", fontAscii: "Consolas", fontSymbol: "PieTTY BBS Mono" },
+  );
+  assert.deepEqual(
+    extractFontSlotsFromFontFace("SymMingLiu, 'Heiti TC', monospace"),
+    { fontCjk: "Heiti TC", fontAscii: "PieTTY BBS Mono", fontSymbol: "PieTTY BBS Mono" },
+  );
+  assert.deepEqual(
+    extractFontSlotsFromFontFace("Consolas, 'PieTTY BBS Mono', 'Heiti TC', monospace"),
+    { fontCjk: "Heiti TC", fontAscii: "Consolas", fontSymbol: "PieTTY BBS Mono" },
   );
   assert.deepEqual(
     extractFontSlotsFromFontFace("'Heiti TC', monospace"),
@@ -563,11 +577,12 @@ test("getAsciiWidthRatio and getAsciiLetterSpacingEm compute letter-spacing comp
   assert.equal(getAsciiLetterSpacingEm("MingLiu, monospace", mingliuCanvas), 0);
 
   // 2. Fallback heuristic when canvas is unavailable
-  assert.equal(getAsciiWidthRatio("Courier, SymMingLiu, MingLiu", null), 0.6);
-  assert.equal(getAsciiLetterSpacingEm("Courier, SymMingLiu, MingLiu", null), -0.1);
+  assert.equal(getAsciiWidthRatio("Courier, 'Sarasa TWBBS', MingLiu", null), 0.6);
+  assert.equal(getAsciiLetterSpacingEm("Courier, 'Sarasa TWBBS', MingLiu", null), -0.1);
   assert.equal(getAsciiLetterSpacingEm("'Courier New', MingLiu", null), -0.1);
   assert.equal(getAsciiLetterSpacingEm("Consolas, MingLiu", null), -0.05);
-  assert.equal(getAsciiLetterSpacingEm("MingLiu, SymMingLiu, monospace", null), 0);
+  assert.equal(getAsciiLetterSpacingEm("MingLiu, 'Sarasa TWBBS', monospace", null), 0);
+  assert.equal(getAsciiWidthRatio("'PieTTY BBS Mono', monospace", null), 0.5);
 });
 
 test("wrapAsciiHtml wraps printable ASCII runs outside HTML tags in .term-ascii spans", () => {
@@ -627,7 +642,7 @@ test("TermView, EasyReading, ColorSegmentBuilder, and main.css prevent Courier w
   );
 });
 
-test("getAsciiWidthRatio and getAsciiLetterSpacingEm prevent squished text in DOM mode at startup before SymMingLiu webfont loads or with proportional fonts", () => {
+test("getAsciiWidthRatio and getAsciiLetterSpacingEm prevent squished text in DOM mode at startup before bundled webfonts load or with proportional fonts", () => {
   // 1. Proportional font simulation (e.g. PingFang TC where 'M' is 85px and 'i' is 25px)
   const pingfangCanvas = {
     getContext: () => ({
@@ -675,11 +690,11 @@ test("getAsciiWidthRatio and getAsciiLetterSpacingEm prevent squished text in DO
     };
 
     const defaultStack =
-      "MingLiu,SymMingLiu,'Noto Sans Mono CJK TC','PingFang TC',monospace";
+      "MingLiu,'Sarasa TWBBS','Noto Sans Mono CJK TC','PingFang TC',monospace";
     assert.equal(
       getAsciiWidthRatio(defaultStack),
       0.5,
-      "Default font stack with SymMingLiu must resolve to 0.5em even before webfont loads in Canvas",
+      "Default font stack with Sarasa TWBBS must resolve to 0.5em even before webfont loads in Canvas",
     );
     assert.equal(
       getAsciiLetterSpacingEm(defaultStack),
@@ -691,14 +706,16 @@ test("getAsciiWidthRatio and getAsciiLetterSpacingEm prevent squished text in DO
   }
 });
 
-test("Sarasa TWBBS bundled multi-weight webfonts are valid WOFF2 and wired as default", () => {
+test("Sarasa TWBBS and PieTTY BBS Mono bundled webfonts are valid WOFF2", () => {
   const weightFiles = [
     "sarasa-twbbs-extralight.woff2",
     "sarasa-twbbs-light.woff2",
     "sarasa-twbbs.woff2",
     "sarasa-twbbs-semibold.woff2",
+    "pietty-bbs-mono.woff2",
   ];
   const licensePath = path.resolve("src/fonts/OFL-Sarasa.txt");
+  const piettyLicensePath = path.resolve("src/fonts/OFL-PieTTY-BBS-Mono.txt");
   const mainCss = fs.readFileSync(path.resolve("src/css/main.css"), "utf-8");
 
   for (const file of weightFiles) {
@@ -714,6 +731,8 @@ test("Sarasa TWBBS bundled multi-weight webfonts are valid WOFF2 and wired as de
     );
   }
   assert(fs.existsSync(licensePath), "OFL-Sarasa.txt license must accompany the font");
+  assert(fs.existsSync(piettyLicensePath), "OFL-PieTTY-BBS-Mono.txt license must accompany the font");
+  assert(!fs.existsSync(path.resolve("src/fonts/symmingliu.woff2")), "symmingliu.woff2 should be removed");
 
   const defaultList = parseFontList(DEFAULT_PREFS.fontFace);
   assert.equal(defaultList[0], "Sarasa TWBBS");
@@ -729,7 +748,8 @@ test("Sarasa TWBBS bundled multi-weight webfonts are valid WOFF2 and wired as de
   assert.equal(getAsciiLetterSpacingEm(DEFAULT_PREFS.fontFace, null), 0);
 
   assert.equal(isBbsSymbolFont("Sarasa TWBBS"), true);
-  assert.equal(isBbsSymbolFont("SymMingLiu"), true);
+  assert.equal(isBbsSymbolFont("PieTTY BBS Mono"), true);
+  assert.equal(isBbsSymbolFont("SymMingLiu"), false);
   assert.equal(isBbsSymbolFont("Microsoft JhengHei"), false);
 });
 
@@ -737,13 +757,13 @@ test("migrateLegacyFontFace migrates SymMingLiu and MingLiu/PMingLiU cleanly acr
   const hasJhengHei = (name) => name === "Microsoft JhengHei";
   const noJhengHei = () => false;
 
-  // 1. Windows old default (unpruned): SymMingLiu -> Sarasa TWBBS, MingLiu -> JhengHei after Sarasa + MingLiu before monospace
+  // 1. Windows old default (unpruned): SymMingLiu -> PieTTY BBS Mono, MingLiu -> JhengHei after it + MingLiu before monospace
   assert.equal(
     migrateLegacyFontFace(
       "MingLiu,SymMingLiu,'Noto Sans Mono CJK TC','PingFang TC',monospace",
       { checkFontAvailable: hasJhengHei },
     ),
-    "'Sarasa TWBBS', 'Microsoft JhengHei', 'Noto Sans Mono CJK TC', 'PingFang TC', MingLiu, monospace",
+    "'PieTTY BBS Mono', 'Microsoft JhengHei', 'Noto Sans Mono CJK TC', 'PingFang TC', MingLiu, monospace",
   );
 
   // 2. Windows pruned list with both PMingLiU and MingLiu (no SymMingLiu)
@@ -754,12 +774,12 @@ test("migrateLegacyFontFace migrates SymMingLiu and MingLiu/PMingLiU cleanly acr
     "'Sarasa TWBBS', 'Microsoft JhengHei', PMingLiU, MingLiu, monospace",
   );
 
-  // 3. macOS / Linux list (no JhengHei): SymMingLiu -> Sarasa TWBBS, order preserved
+  // 3. macOS / Linux list (no JhengHei): SymMingLiu -> PieTTY BBS Mono, order preserved
   assert.equal(
     migrateLegacyFontFace("SymMingLiu, 'PingFang TC', monospace", {
       checkFontAvailable: noJhengHei,
     }),
-    "'Sarasa TWBBS', 'PingFang TC', monospace",
+    "'PieTTY BBS Mono', 'PingFang TC', monospace",
   );
 
   // 4. Custom user monospace ahead of SymMingLiu: keep custom font first, upgrade SymMingLiu
@@ -767,7 +787,7 @@ test("migrateLegacyFontFace migrates SymMingLiu and MingLiu/PMingLiU cleanly acr
     migrateLegacyFontFace("Consolas, SymMingLiu, 'Microsoft JhengHei', monospace", {
       checkFontAvailable: hasJhengHei,
     }),
-    "Consolas, 'Sarasa TWBBS', 'Microsoft JhengHei', monospace",
+    "Consolas, 'PieTTY BBS Mono', 'Microsoft JhengHei', monospace",
   );
 
   // 5. Custom user monospace ahead of MingLiu (no SymMingLiu): keep custom font first, replace MingLiu with JhengHei

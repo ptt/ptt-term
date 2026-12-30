@@ -652,7 +652,7 @@ test('writeValues and updatePrefs record one-time reset completion flag', () => 
   }
 });
 
-test('readValuesWithDefault performs one-off fontFace migration to Sarasa TWBBS and preserves subsequent manual edits', () => {
+test('readValuesWithDefault performs one-off fontFace migration to PieTTY BBS Mono and preserves subsequent manual edits', () => {
   const originalWindow = globalThis.window;
   try {
     const mockStorage = new MockLocalStorage();
@@ -671,8 +671,11 @@ test('readValuesWithDefault performs one-off fontFace migration to Sarasa TWBBS 
     const prefs = readValuesWithDefault();
     assert.equal(
       prefs.fontFace,
-      "'Sarasa TWBBS', 'Microsoft JhengHei', 'Noto Sans Mono CJK TC', 'PingFang TC', MingLiu, monospace",
+      "'PieTTY BBS Mono', 'Microsoft JhengHei', 'Noto Sans Mono CJK TC', 'PingFang TC', MingLiu, monospace",
     );
+    assert.equal(prefs.fontAscii, 'PieTTY BBS Mono');
+    assert.equal(prefs.fontSymbol, 'PieTTY BBS Mono');
+    assert.equal(prefs.fontCjk, '');
     assert.equal(prefs.enableAntiIdle, true, 'co-running anti-idle migration must not be clobbered');
     assert.equal(mockStorage.getItem(STORAGE_KEY_FONT_TWBBS_MIGRATION), '1');
 
@@ -721,8 +724,15 @@ test('normalizeFontWeight and readValuesWithDefault handle 200/300/400/600 weigh
     assert.equal(slotted.fontCjk, 'Heiti TC');
     assert.equal(slotted.fontAscii, 'Menlo');
     assert.equal(slotted.fontSymbol, 'Sarasa TWBBS');
-    assert.ok(slotted.fontFace.includes('Menlo'));
-    assert.ok(slotted.fontFace.includes('Heiti TC'));
+    assert.equal(slotted.fontFace.includes('Menlo'), true);
+    assert.equal(slotted.fontFace.includes('Heiti TC'), true);
+
+    // Legacy explicit SymMingLiu slots fall back to PieTTY BBS Mono
+    updatePrefs({ fontAscii: 'SymMingLiu', fontSymbol: 'SymMingLiu' });
+    const symFallback = readValuesWithDefault();
+    assert.equal(symFallback.fontAscii, 'PieTTY BBS Mono');
+    assert.equal(symFallback.fontSymbol, 'PieTTY BBS Mono');
+    assert.ok(symFallback.fontFace.includes('PieTTY BBS Mono'));
   } finally {
     globalThis.window = originalWindow;
   }

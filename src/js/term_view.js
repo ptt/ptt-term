@@ -453,11 +453,11 @@ export class TermView extends EventEmitter {
               .catch(() => {});
           } catch (e) {}
         }
-      } else if (lower === 'symmingliu' && !requested.has(lower)) {
+      } else if (lower === 'pietty bbs mono' && !requested.has(lower)) {
         requested.add(lower);
         try {
           document.fonts
-            .load('16px SymMingLiu')
+            .load('16px "PieTTY BBS Mono"', 'A')
             .then(() => this.redraw(true))
             .catch(() => {});
         } catch (e) {}

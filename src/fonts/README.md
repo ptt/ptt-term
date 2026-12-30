@@ -22,6 +22,7 @@
 - **Widened narrow ambiguous symbols**: widened remaining narrow East Asian Ambiguous / UAO symbols horizontally to `1000 UPM` (centered, with curly quotes inner-aligned) while preserving full original vertical height.
 - **Targeted half-width baseline & descender shaping**: lifted half-width ASCII baseline by `+25` UPM (for visual alignment with CJK and `165` UPM of descender clearance inside `[-140, 860]`), preserved full stroke thickness on `g`/`j` hooks (rigidly lifting the lower curve rather than squashing it), shortened `y` along its exact diagonal slopes and `p`/`q`/`µ` stems to `-130`, rigidly lifted `,`/`;`, and tucked tall punctuation (`$ ( ) / [ \ ] { | }`) into `[-50, 795]` to avoid row-highlight clipping while keeping letters and digits full size.
 
-## `symmingliu.woff2` (SymMingLiu)
+## `pietty-bbs-mono.woff2` (PieTTY BBS Mono)
 
-Legacy MingLiU-based ASCII and Big5 symbol font retained for backward compatibility with saved user font lists.
+- **License**: SIL Open Font License v1.1 (see [OFL-PieTTY-BBS-Mono.txt](OFL-PieTTY-BBS-Mono.txt))
+- **Description**: WOFF2 conversion of `PieTTY-BBS-Mono-Regular.ttf` (v1.003), combining Inconsolata half-width ASCII (`500 UPM`) with Noto Serif CJK TC / Noto Sans Math full-width BBS symbols (`1000 UPM`, 512 glyphs total).

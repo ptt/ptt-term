@@ -139,7 +139,7 @@ export const PRESET_CJK_FONTS = [
 
 export const PRESET_ASCII_FONTS = [
   "Sarasa TWBBS",
-  "SymMingLiu",
+  "PieTTY BBS Mono",
   "Sarasa Mono TC",
   "Iosevka",
   "Cascadia Code",
@@ -162,7 +162,11 @@ export const PRESET_ASCII_FONTS = [
   "monospace",
 ];
 
-export const SYMBOL_FONT_OPTIONS = ["Sarasa TWBBS", "SymMingLiu", "none"];
+export const SYMBOL_FONT_OPTIONS = [
+  "Sarasa TWBBS",
+  "PieTTY BBS Mono",
+  "none",
+];
 
 export const WELL_KNOWN_ZH_TW_FONT_NAMES = {
   // Windows built-in
@@ -335,12 +339,12 @@ export function formatFontOptionLabels(fontList, options = {}) {
  */
 export const PRESET_FONTS = [
   "Sarasa TWBBS",
+  "PieTTY BBS Mono",
   "Microsoft JhengHei",
   "PingFang TC",
   "Noto Sans Mono CJK TC",
   "Noto Sans CJK TC",
   "Heiti TC",
-  "SymMingLiu",
   "MingLiu",
   "PMingLiU",
   "DFKai-SB",
@@ -363,7 +367,10 @@ export const PRESET_FONTS = [
   "monospace",
 ];
 
-export const BBS_SYMBOL_FONTS = new Set(["symmingliu", "sarasa twbbs"]);
+export const BBS_SYMBOL_FONTS = new Set([
+  "sarasa twbbs",
+  "pietty bbs mono",
+]);
 
 export function isBbsSymbolFont(fontName) {
   if (!fontName || typeof fontName !== "string") return false;
@@ -372,7 +379,7 @@ export function isBbsSymbolFont(fontName) {
 
 /**
  * Returns true if a Unicode code point (of a wide/DBCS character) belongs to
- * the Taiwan BBS symbol ranges covered by Sarasa TWBBS / SymMingLiu.
+ * the Taiwan BBS symbol ranges covered by Sarasa TWBBS / PieTTY BBS Mono.
  */
 export function isBbsSymbolCodePoint(cp) {
   return (
@@ -440,12 +447,9 @@ export function resolveFontStacks({
 } = {}) {
   const cjk = (fontCjk || "").trim();
   const ascii = (fontAscii || "").trim();
-  const sym =
-    fontSymbol === "SymMingLiu"
-      ? "SymMingLiu"
-      : fontSymbol === "none"
-        ? "none"
-        : "Sarasa TWBBS";
+  const sym = SYMBOL_FONT_OPTIONS.includes(fontSymbol)
+    ? fontSymbol
+    : "Sarasa TWBBS";
 
   const cjkList = dedupeFontStack([cjk, ...getDefaultCjkFallback(nav)]);
   const asciiList = ascii ? dedupeFontStack([ascii, ...cjkList]) : cjkList;
@@ -486,8 +490,8 @@ export function extractFontSlotsFromFontFace(fontFace) {
       fontSymbol = "Sarasa TWBBS";
       break;
     }
-    if (lower === "symmingliu") {
-      fontSymbol = "SymMingLiu";
+    if (lower === "pietty bbs mono" || lower === "symmingliu") {
+      fontSymbol = "PieTTY BBS Mono";
       break;
     }
   }
@@ -495,16 +499,20 @@ export function extractFontSlotsFromFontFace(fontFace) {
   const first = list[0];
   const firstLower = first.toLowerCase();
   const fontAscii =
-    isBbsSymbolFont(first) ||
-    KNOWN_LATIN_MONO_FONTS.has(firstLower) ||
-    firstLower === "sarasa mono tc"
-      ? first
-      : "";
+    firstLower === "symmingliu"
+      ? "PieTTY BBS Mono"
+      : isBbsSymbolFont(first) ||
+          KNOWN_LATIN_MONO_FONTS.has(firstLower) ||
+          firstLower === "sarasa mono tc"
+        ? first
+        : "";
 
   let fontCjk = "";
   const nonSymbolNonLatin = list.filter((f) => {
     const l = f.toLowerCase();
-    return !isBbsSymbolFont(f) && !KNOWN_LATIN_MONO_FONTS.has(l);
+    return (
+      l !== "symmingliu" && !isBbsSymbolFont(f) && !KNOWN_LATIN_MONO_FONTS.has(l)
+    );
   });
   if (nonSymbolNonLatin.length > 0) {
     // Check if the remaining CJK chain is just the built-in default stack -> "" (auto)
@@ -536,7 +544,7 @@ const LEGACY_MINGLIU_FONTS = new Set([
 
 /**
  * One-off migration from legacy SymMingLiu / MingLiu / PMingLiU font stacks
- * to Sarasa TWBBS + Microsoft JhengHei (when available).
+ * to PieTTY BBS Mono / Sarasa TWBBS + Microsoft JhengHei (when available).
  * Returns null if no change is needed.
  */
 export function migrateLegacyFontFace(
@@ -576,7 +584,7 @@ export function migrateLegacyFontFace(
   for (const font of list) {
     const lower = font.toLowerCase();
     if (lower === "symmingliu") {
-      pushUnique("Sarasa TWBBS");
+      pushUnique("PieTTY BBS Mono");
       changed = true;
     } else if (hasJhengHei && LEGACY_MINGLIU_FONTS.has(lower)) {
       if (firstMingResultIdx === -1) {
@@ -606,7 +614,12 @@ export function migrateLegacyFontFace(
       }
     }
 
-    if (seen.has("sarasa twbbs")) {
+    if (seen.has("pietty bbs mono")) {
+      const piettyIdx = result.findIndex(
+        (f) => f.toLowerCase() === "pietty bbs mono",
+      );
+      result.splice(piettyIdx + 1, 0, "Microsoft JhengHei");
+    } else if (seen.has("sarasa twbbs")) {
       const sarasaIdx = result.findIndex(
         (f) => f.toLowerCase() === "sarasa twbbs",
       );
@@ -657,8 +670,8 @@ export function isFontAvailable(fontName, customCanvas) {
       "system-ui",
       "cursive",
       "fantasy",
-      "symmingliu",
       "sarasa twbbs",
+      "pietty bbs mono",
     ].includes(lower)
   ) {
     return true;
@@ -1252,8 +1265,8 @@ export function filterAvailableFonts(fontList, customCanvas) {
 }
 
 const KNOWN_HALF_WIDTH_ASCII_FONTS = new Set([
-  "symmingliu",
   "sarasa twbbs",
+  "pietty bbs mono",
   "mingliu",
   "pmingliu",
   "dfkai-sb",

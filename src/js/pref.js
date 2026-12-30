@@ -95,6 +95,9 @@ export const normalizeFontWeight = (value) => {
 };
 
 export const normalizeFontSymbol = (value) => {
+  if (typeof value === "string" && value.trim().toLowerCase() === "symmingliu") {
+    return "PieTTY BBS Mono";
+  }
   return SYMBOL_FONT_OPTIONS.includes(value) ? value : DEFAULT_PREFS.fontSymbol;
 };
 
@@ -440,7 +443,8 @@ export const readValuesWithDefault = () => {
         saved.fontSymbol !== undefined);
     if (hasExplicitSlots) {
       prefs.fontCjk = typeof prefs.fontCjk === 'string' ? prefs.fontCjk.trim() : '';
-      prefs.fontAscii = typeof prefs.fontAscii === 'string' ? prefs.fontAscii.trim() : '';
+      const rawAscii = typeof prefs.fontAscii === 'string' ? prefs.fontAscii.trim() : '';
+      prefs.fontAscii = rawAscii.toLowerCase() === 'symmingliu' ? 'PieTTY BBS Mono' : rawAscii;
       prefs.fontSymbol = normalizeFontSymbol(prefs.fontSymbol);
       prefs.fontFace = resolveFontStacks(prefs).fontFace;
     } else if (saved && typeof saved.fontFace === 'string' && saved.fontFace.trim()) {
