@@ -119,3 +119,7 @@ yarn build
 
 This project is licensed under the terms of the GNU General Public License v2.
 See [LICENSE](LICENSE) for details.
+
+The bundled `Sarasa TWBBS` font (`src/fonts/sarasa-twbbs.woff2`) is licensed
+under the SIL Open Font License v1.1; see [src/fonts/OFL-Sarasa.txt](src/fonts/OFL-Sarasa.txt)
+and [src/fonts/README.md](src/fonts/README.md) for details.

@@ -39,7 +39,14 @@ export class CanvasScreen extends React.Component {
     selEnd: null,
   };
 
+  handleFontsLoaded = () => {
+    if (this._unmounted) return;
+    this.renderer.clearFontCache();
+    this.draw();
+  };
+
   componentDidMount() {
+    this._unmounted = false;
     this.draw();
     if (typeof window !== "undefined") {
       window.addEventListener("mouseup", this.handleGlobalMouseUp);
@@ -48,26 +55,36 @@ export class CanvasScreen extends React.Component {
     if (typeof document !== "undefined") {
       document.addEventListener("term-blink", this.handleBlink);
     }
-    if (
-      typeof document !== "undefined" &&
-      document.fonts &&
-      document.fonts.ready
-    ) {
-      (async () => {
-        await document.fonts.ready;
-        this.renderer.clearFontCache();
-        this.draw();
-      })();
+    if (typeof document !== "undefined" && document.fonts) {
+      if (
+        document.fonts.ready &&
+        typeof document.fonts.ready.then === "function"
+      ) {
+        document.fonts.ready.then(this.handleFontsLoaded).catch(() => {});
+      }
+      if (typeof document.fonts.addEventListener === "function") {
+        document.fonts.addEventListener("loadingdone", this.handleFontsLoaded);
+      }
     }
   }
 
   componentWillUnmount() {
+    this._unmounted = true;
     if (typeof window !== "undefined") {
       window.removeEventListener("mouseup", this.handleGlobalMouseUp);
       window.removeEventListener("mousemove", this.handleGlobalMouseMove);
     }
     if (typeof document !== "undefined") {
       document.removeEventListener("term-blink", this.handleBlink);
+      if (
+        document.fonts &&
+        typeof document.fonts.removeEventListener === "function"
+      ) {
+        document.fonts.removeEventListener(
+          "loadingdone",
+          this.handleFontsLoaded
+        );
+      }
     }
   }
 
@@ -439,7 +456,12 @@ export class CanvasScreen extends React.Component {
           const startCol = c;
           const href = ch.getFullURL();
           c++;
-          while (c < cols && line[c] && line[c].isPartOfURL() && !line[c].isStartOfURL()) {
+          while (
+            c < cols &&
+            line[c] &&
+            line[c].isPartOfURL() &&
+            !line[c].isStartOfURL()
+          ) {
             c++;
           }
           const endCol = c;

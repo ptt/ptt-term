@@ -10,7 +10,7 @@ import { setTimer } from './util';
 import { hasWebKitImeQuirk, shouldPreserveDomSelection } from './quirks';
 import { wcwidth, wcswidth, stringWidth } from './string_util';
 import { DEFAULT_PREFS, getDefaultFontSize } from './pref.js';
-import { getAsciiLetterSpacingEm, getAsciiWidthRatio } from './font_util.js';
+import { getAsciiLetterSpacingEm, getAsciiWidthRatio, parseFontList } from './font_util.js';
 
 const DEFINE_INPUT_BUFFER_SIZE = 12;
 
@@ -110,11 +110,6 @@ export class TermView extends EventEmitter {
   this.fixedResize(this.fontSizePx);
 
   if (typeof document !== 'undefined' && document.fonts) {
-    if (typeof document.fonts.load === 'function') {
-      try {
-        document.fonts.load('16px SymMingLiu').catch(() => {});
-      } catch (e) {}
-    }
     const handleFontsLoaded = () => {
       if (this.fontFace) {
         this.setFontFace(this.fontFace);
@@ -422,6 +417,28 @@ export class TermView extends EventEmitter {
 
   setFontFace(fontFace) {
     this.fontFace = fontFace;
+    if (
+      typeof document !== 'undefined' &&
+      document.fonts &&
+      typeof document.fonts.load === 'function'
+    ) {
+      const requested = this._requestedWebFonts || (this._requestedWebFonts = new Set());
+      const fonts = parseFontList(fontFace);
+      for (const f of fonts) {
+        const lower = f.toLowerCase();
+        if (lower === 'sarasa twbbs' && !requested.has(lower)) {
+          requested.add(lower);
+          try {
+            document.fonts.load('16px "Sarasa TWBBS"', 'A').catch(() => {});
+          } catch (e) {}
+        } else if (lower === 'symmingliu' && !requested.has(lower)) {
+          requested.add(lower);
+          try {
+            document.fonts.load('16px SymMingLiu').catch(() => {});
+          } catch (e) {}
+        }
+      }
+    }
     const asciiLsEm = getAsciiLetterSpacingEm(this.fontFace);
     this.asciiLetterSpacing = asciiLsEm ? `${asciiLsEm}em` : '0px';
     if (this.termWin?.style) {

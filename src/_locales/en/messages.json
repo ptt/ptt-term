@@ -776,6 +776,9 @@
   "options_fontList_preview": {
     "message": "等寬排版預覽 1234567890\nThe quick brown fox jumps over the lazy dog"
   },
+  "options_fontList_previewBbsSymbol": {
+    "message": "Special ASCII and symbol font designed for BBS.\nRecommended at the top of the font list."
+  },
   "options_fontList_moveUp": {
     "message": "Move Up"
   },

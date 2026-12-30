@@ -776,6 +776,9 @@
   "options_fontList_preview": {
     "message": "等寬排版預覽 1234567890\nThe quick brown fox jumps over the lazy dog"
   },
+  "options_fontList_previewBbsSymbol": {
+    "message": "這是為BBS設計的特殊英文與符號字體，\n建議放在字型列表開頭。"
+  },
   "options_fontList_moveUp": {
     "message": "上移"
   },

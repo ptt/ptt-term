@@ -55,14 +55,16 @@ export function serializeFontList(fontList) {
  * Curated preset fonts popular for terminal rendering.
  */
 export const PRESET_FONTS = [
+  "Sarasa TWBBS",
+  "Microsoft JhengHei",
+  "PingFang TC",
+  "Noto Sans Mono CJK TC",
+  "Noto Sans CJK TC",
+  "Heiti TC",
+  "SymMingLiu",
   "MingLiu",
   "PMingLiU",
-  "SymMingLiu",
   "DFKai-SB",
-  "Noto Sans Mono CJK TC",
-  "PingFang TC",
-  "Heiti TC",
-  "Microsoft JhengHei",
   "Sarasa Mono TC",
   "Iosevka",
   "Cascadia Code",
@@ -79,6 +81,118 @@ export const PRESET_FONTS = [
   "Source Code Pro",
   "monospace",
 ];
+
+export const BBS_SYMBOL_FONTS = new Set(["symmingliu", "sarasa twbbs"]);
+
+export function isBbsSymbolFont(fontName) {
+  if (!fontName || typeof fontName !== "string") return false;
+  return BBS_SYMBOL_FONTS.has(fontName.trim().replace(/^['"]|['"]$/g, "").toLowerCase());
+}
+
+const LEGACY_MINGLIU_FONTS = new Set([
+  "mingliu",
+  "pmingliu",
+  "細明體",
+  "新細明體",
+]);
+
+/**
+ * One-off migration from legacy SymMingLiu / MingLiu / PMingLiU font stacks
+ * to Sarasa TWBBS + Microsoft JhengHei (when available).
+ * Returns null if no change is needed.
+ */
+export function migrateLegacyFontFace(
+  fontFace,
+  { checkFontAvailable = isFontAvailable } = {},
+) {
+  if (!fontFace || typeof fontFace !== "string") {
+    return null;
+  }
+  const list = parseFontList(fontFace);
+  if (list.length === 0) {
+    return null;
+  }
+
+  const hasSym = list.some((f) => f.toLowerCase() === "symmingliu");
+  const hasMing = list.some((f) => LEGACY_MINGLIU_FONTS.has(f.toLowerCase()));
+  if (!hasSym && !hasMing) {
+    return null;
+  }
+
+  const hasJhengHei = hasMing && Boolean(checkFontAvailable("Microsoft JhengHei"));
+  let changed = false;
+  const result = [];
+  const seen = new Set();
+  const movedMing = [];
+  let firstMingResultIdx = -1;
+  const mingWasFirst = LEGACY_MINGLIU_FONTS.has(list[0].toLowerCase());
+
+  const pushUnique = (name) => {
+    const key = name.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(name);
+    }
+  };
+
+  for (const font of list) {
+    const lower = font.toLowerCase();
+    if (lower === "symmingliu") {
+      pushUnique("Sarasa TWBBS");
+      changed = true;
+    } else if (hasJhengHei && LEGACY_MINGLIU_FONTS.has(lower)) {
+      if (firstMingResultIdx === -1) {
+        firstMingResultIdx = result.length;
+      }
+      if (!movedMing.some((m) => m.toLowerCase() === lower)) {
+        movedMing.push(font);
+      }
+      changed = true;
+    } else {
+      pushUnique(font);
+    }
+  }
+
+  if (!changed) {
+    return null;
+  }
+
+  if (hasJhengHei) {
+    const existingJhIdx = result.findIndex(
+      (f) => f.toLowerCase() === "microsoft jhenghei",
+    );
+    if (existingJhIdx !== -1) {
+      result.splice(existingJhIdx, 1);
+      if (existingJhIdx < firstMingResultIdx) {
+        firstMingResultIdx--;
+      }
+    }
+
+    if (seen.has("sarasa twbbs")) {
+      const sarasaIdx = result.findIndex(
+        (f) => f.toLowerCase() === "sarasa twbbs",
+      );
+      result.splice(sarasaIdx + 1, 0, "Microsoft JhengHei");
+    } else if (mingWasFirst) {
+      // Avoid leaving proportional Microsoft JhengHei at index 0 with no monospace ahead of it
+      result.unshift("Sarasa TWBBS", "Microsoft JhengHei");
+      seen.add("sarasa twbbs");
+    } else {
+      // Custom non-MingLiu font precedes MingLiu (e.g. Consolas, MingLiu): replace in-place
+      const insertAt = firstMingResultIdx >= 0 ? firstMingResultIdx : 0;
+      result.splice(insertAt, 0, "Microsoft JhengHei");
+    }
+    seen.add("microsoft jhenghei");
+
+    // Keep legacy MingLiu/PMingLiU right before monospace as CJK fallback
+    const monoIdx = result.findIndex((f) => f.toLowerCase() === "monospace");
+    const insertAt = monoIdx !== -1 ? monoIdx : result.length;
+    result.splice(insertAt, 0, ...movedMing);
+  }
+
+  const migrated = serializeFontList(result);
+  return migrated !== fontFace ? migrated : null;
+}
 
 /**
  * Checks whether a font family is available on the system using 2D Canvas
@@ -106,6 +220,7 @@ export function isFontAvailable(fontName, customCanvas) {
       "cursive",
       "fantasy",
       "symmingliu",
+      "sarasa twbbs",
     ].includes(lower)
   ) {
     return true;
@@ -181,6 +296,7 @@ export function filterAvailableFonts(fontList, customCanvas) {
 
 const KNOWN_HALF_WIDTH_ASCII_FONTS = new Set([
   "symmingliu",
+  "sarasa twbbs",
   "mingliu",
   "pmingliu",
   "dfkai-sb",

@@ -3,6 +3,7 @@ import {
   parseTrustedDomains,
   mergeTrustedDomainsWithNewDefaults,
 } from "../plugins/media_previewer/image_preview_util.js";
+import { migrateLegacyFontFace } from "./font_util.js";
 
 export const DEFAULT_PREFS = {
   enableMediaPreviewer: true,
@@ -69,7 +70,7 @@ export const DEFAULT_PREFS = {
   lineHeight: 1.0,
   cursorStyle: 'blink',
   fontFitWindowWidth: false,
-  fontFace: "MingLiu,SymMingLiu,'Noto Sans Mono CJK TC','PingFang TC',monospace",
+  fontFace: "'Sarasa TWBBS','Microsoft JhengHei','PingFang TC','Noto Sans Mono CJK TC','Noto Sans CJK TC',MingLiu,monospace",
   fontSize: 24,
   fontSizePortrait: 16,
   termSize: { cols: 80, rows: 24 },
@@ -79,6 +80,7 @@ export const DEFAULT_PREFS = {
 
 export const PREF_STORAGE_KEY = "pttchrome.pref.v1";
 export const STORAGE_KEY_ANTI_IDLE_RESET = "pttchrome.pref.anti_idle_reset.v1";
+export const STORAGE_KEY_FONT_TWBBS_MIGRATION = "pttchrome.pref.font_twbbs_migration.v1";
 
 export const isMobileEnvironment = () => {
   if (typeof window === "undefined" || typeof navigator === "undefined") return false;
@@ -357,11 +359,29 @@ export const readValuesWithDefault = () => {
           if (saved && saved.enableAntiIdle === false && defaults.enableAntiIdle !== false) {
             prefs.enableAntiIdle = true;
             saved.enableAntiIdle = true;
-            const updatedObj = raw ? JSON.parse(raw) : { values: {} };
+            const latestRaw = window.localStorage.getItem(PREF_STORAGE_KEY);
+            const updatedObj = latestRaw ? JSON.parse(latestRaw) : { values: {} };
             updatedObj.values = { ...(updatedObj.values || {}), enableAntiIdle: true };
             window.localStorage.setItem(PREF_STORAGE_KEY, JSON.stringify(updatedObj));
           }
           window.localStorage.setItem(STORAGE_KEY_ANTI_IDLE_RESET, "1");
+        }
+      } catch (e) {}
+      try {
+        const hasFontMigration = window.localStorage.getItem(STORAGE_KEY_FONT_TWBBS_MIGRATION);
+        if (!hasFontMigration) {
+          if (saved && typeof saved.fontFace === "string") {
+            const migratedFont = migrateLegacyFontFace(saved.fontFace);
+            if (migratedFont) {
+              prefs.fontFace = migratedFont;
+              saved.fontFace = migratedFont;
+              const latestRaw = window.localStorage.getItem(PREF_STORAGE_KEY);
+              const updatedObj = latestRaw ? JSON.parse(latestRaw) : { values: {} };
+              updatedObj.values = { ...(updatedObj.values || {}), fontFace: migratedFont };
+              window.localStorage.setItem(PREF_STORAGE_KEY, JSON.stringify(updatedObj));
+            }
+          }
+          window.localStorage.setItem(STORAGE_KEY_FONT_TWBBS_MIGRATION, "1");
         }
       } catch (e) {}
     }
@@ -538,6 +558,7 @@ export const writeValues = (values) => {
         })
       );
       window.localStorage.setItem(STORAGE_KEY_ANTI_IDLE_RESET, "1");
+      window.localStorage.setItem(STORAGE_KEY_FONT_TWBBS_MIGRATION, "1");
     }
   } catch (e) {}
   return values;
@@ -564,6 +585,9 @@ export const updatePrefs = (patch) => {
       }
       window.localStorage.setItem(PREF_STORAGE_KEY, JSON.stringify(obj));
       window.localStorage.setItem(STORAGE_KEY_ANTI_IDLE_RESET, "1");
+      if (nextPatch.fontFace !== undefined) {
+        window.localStorage.setItem(STORAGE_KEY_FONT_TWBBS_MIGRATION, "1");
+      }
       return obj.values;
     }
   } catch (e) {}

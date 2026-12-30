@@ -6,6 +6,7 @@ import {
   DEFAULT_PREFS,
   PREF_STORAGE_KEY,
   STORAGE_KEY_ANTI_IDLE_RESET,
+  STORAGE_KEY_FONT_TWBBS_MIGRATION,
   getDefaultFontSize,
   getDefaultPrefs,
   parseDefaultPlugins,
@@ -644,6 +645,43 @@ test('writeValues and updatePrefs record one-time reset completion flag', () => 
     mockStorage.removeItem(STORAGE_KEY_ANTI_IDLE_RESET);
     updatePrefs({ enableAntiIdle: false });
     assert.equal(mockStorage.getItem(STORAGE_KEY_ANTI_IDLE_RESET), '1');
+  } finally {
+    globalThis.window = originalWindow;
+  }
+});
+
+test('readValuesWithDefault performs one-off fontFace migration to Sarasa TWBBS and preserves subsequent manual edits', () => {
+  const originalWindow = globalThis.window;
+  try {
+    const mockStorage = new MockLocalStorage();
+    globalThis.window = { localStorage: mockStorage };
+
+    mockStorage.setItem(
+      PREF_STORAGE_KEY,
+      JSON.stringify({
+        values: {
+          enableAntiIdle: false,
+          fontFace: "MingLiu,SymMingLiu,'Noto Sans Mono CJK TC','PingFang TC',monospace",
+        },
+      })
+    );
+
+    const prefs = readValuesWithDefault();
+    assert.equal(
+      prefs.fontFace,
+      "'Sarasa TWBBS', 'Microsoft JhengHei', 'Noto Sans Mono CJK TC', 'PingFang TC', MingLiu, monospace",
+    );
+    assert.equal(prefs.enableAntiIdle, true, 'co-running anti-idle migration must not be clobbered');
+    assert.equal(mockStorage.getItem(STORAGE_KEY_FONT_TWBBS_MIGRATION), '1');
+
+    const saved = JSON.parse(mockStorage.getItem(PREF_STORAGE_KEY));
+    assert.equal(saved.values.fontFace, prefs.fontFace);
+    assert.equal(saved.values.enableAntiIdle, true);
+
+    // User manually switches back to MingLiu + SymMingLiu after migration -> must stay untouched
+    updatePrefs({ fontFace: 'MingLiu, SymMingLiu, monospace' });
+    const afterManual = readValuesWithDefault();
+    assert.equal(afterManual.fontFace, 'MingLiu, SymMingLiu, monospace');
   } finally {
     globalThis.window = originalWindow;
   }

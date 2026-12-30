@@ -3,6 +3,13 @@
   src: url("../fonts/symmingliu.woff2") format("woff2");
 }
 
+@font-face {
+  font-family: "Sarasa TWBBS";
+  src: url("../fonts/sarasa-twbbs.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF,
+    U+FE30-FF9F, U+FFE0-FFE6;
+}
+
 #TermWindow {
   position: fixed;
   top: 0px;
@@ -73,10 +80,12 @@ img.hyperLinkPreview {
 .main {
   font-family: var(
     --font-face,
-    MingLiu,
-    SymMingLiu,
-    "Noto Sans Mono CJK TC",
+    "Sarasa TWBBS",
+    "Microsoft JhengHei",
     "PingFang TC",
+    "Noto Sans Mono CJK TC",
+    "Noto Sans CJK TC",
+    MingLiu,
     monospace
   );
   font-size: 26px;
@@ -166,10 +175,12 @@ span[data-type="termline"],
   text-align: left;
   font-family: var(
     --font-face,
-    MingLiu,
-    SymMingLiu,
-    "Noto Sans Mono CJK TC",
+    "Sarasa TWBBS",
+    "Microsoft JhengHei",
     "PingFang TC",
+    "Noto Sans Mono CJK TC",
+    "Noto Sans CJK TC",
+    MingLiu,
     monospace
   );
 }

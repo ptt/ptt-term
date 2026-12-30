@@ -6,6 +6,7 @@ import {
   parseFontList,
   serializeFontList,
   PRESET_FONTS,
+  isBbsSymbolFont,
   isFontAvailable,
   filterAvailableFonts,
 } from "../../js/font_util";
@@ -96,14 +97,16 @@ export class FontManager extends React.Component {
 
     const uniqueTargets = [];
     for (const target of targets) {
-      if (!uniqueTargets.some((f) => f.toLowerCase() === target.toLowerCase())) {
+      if (
+        !uniqueTargets.some((f) => f.toLowerCase() === target.toLowerCase())
+      ) {
         uniqueTargets.push(target);
       }
     }
 
     const current = this.getFontList();
     const remaining = current.filter(
-      (f) => !uniqueTargets.some((t) => t.toLowerCase() === f.toLowerCase()),
+      (f) => !uniqueTargets.some((t) => t.toLowerCase() === f.toLowerCase())
     );
     const next = [...uniqueTargets, ...remaining];
     if (
@@ -205,7 +208,7 @@ export class FontManager extends React.Component {
   handleRestoreDefault = () => {
     if (this.props.onChange) {
       const availableDefaults = filterAvailableFonts(
-        parseFontList(DEFAULT_PREFS.fontFace),
+        parseFontList(DEFAULT_PREFS.fontFace)
       );
       this.props.onChange(serializeFontList(availableDefaults));
     }
@@ -225,7 +228,7 @@ export class FontManager extends React.Component {
           if (this.customInputRef.current) {
             this.customInputRef.current.focus();
           }
-        },
+        }
       );
     } else {
       this.setState({ selectedFont: val, queryError: null });
@@ -320,9 +323,17 @@ export class FontManager extends React.Component {
                     <span className="FontManager__Item__Name">{font}</span>
                     <div
                       className="FontManager__Item__Preview"
-                      style={{ fontFamily: `'${font}', monospace` }}
+                      style={{
+                        fontFamily: isBbsSymbolFont(font)
+                          ? `'${font}', sans-serif`
+                          : `'${font}', monospace`,
+                      }}
                     >
-                      {_("options_fontList_preview")
+                      {_(
+                        isBbsSymbolFont(font)
+                          ? "options_fontList_previewBbsSymbol"
+                          : "options_fontList_preview"
+                      )
                         .split("\n")
                         .map((line, lineIdx) => (
                           <div
