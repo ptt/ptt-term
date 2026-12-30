@@ -164,6 +164,172 @@ export const PRESET_ASCII_FONTS = [
 
 export const SYMBOL_FONT_OPTIONS = ["Sarasa TWBBS", "SymMingLiu", "none"];
 
+export const WELL_KNOWN_ZH_TW_FONT_NAMES = {
+  // Windows built-in
+  "microsoft jhenghei": "微軟正黑體",
+  "microsoft jhenghei ui": "微軟正黑體 UI",
+  mingliu: "細明體",
+  "mingliu-extb": "細明體-ExtB",
+  mingliu_hkscs: "細明體_HKSCS",
+  "mingliu_hkscs-extb": "細明體_HKSCS-ExtB",
+  pmingliu: "新細明體",
+  "pmingliu-extb": "新細明體-ExtB",
+  "dfkai-sb": "標楷體",
+  "microsoft yahei": "微軟雅黑體",
+  "microsoft yahei ui": "微軟雅黑體 UI",
+  simsun: "中易宋體",
+  nsimsun: "新宋體",
+  simhei: "中易黑體",
+  kaiti: "楷體",
+  fangsong: "仿宋體",
+
+  // Apple macOS / iOS built-in
+  "pingfang tc": "蘋方-繁",
+  "pingfang sc": "蘋方-簡",
+  "pingfang hk": "蘋方-港",
+  "heiti tc": "黑體-繁",
+  "heiti sc": "黑體-簡",
+  stheiti: "華文黑體",
+  stheititc: "黑體-繁",
+  biaukaitc: "標楷體-繁",
+  biaukai: "標楷體",
+  biaukaihk: "標楷體-港",
+  "kaiti tc": "楷體-繁",
+  "kaiti sc": "楷體-簡",
+  "songti tc": "宋體-繁",
+  "songti sc": "宋體-簡",
+  "lihei pro": "儷黑 Pro",
+  "lisong pro": "儷宋 Pro",
+  "apple ligothic": "蘋果儷中黑",
+  "apple lisung": "蘋果儷細宋",
+  "yuanti tc": "圓體-繁",
+  "yuanti sc": "圓體-簡",
+  "lantinghei tc": "蘭亭黑-繁",
+  "lantinghei sc": "蘭亭黑-簡",
+  stsong: "華文宋體",
+  stkaiti: "華文楷體",
+  stfangsong: "華文仿宋",
+  "xingkai tc": "行楷-繁",
+  "wawati tc": "娃娃體-繁",
+  "weibei tc": "魏碑-繁",
+  "baoli tc": "報隸-繁",
+  "hannotate tc": "手札體-繁",
+  "hanzipen tc": "翩翩體-繁",
+  "hiragino sans cns": "冬青黑體繁體中文",
+  "hiragino sans gb": "冬青黑體簡體中文",
+
+  // Google Noto / Adobe Source Han
+  "noto sans mono cjk tc": "Noto 思源等寬黑體",
+  "noto sans cjk tc": "Noto 思源黑體 CJK",
+  "noto sans tc": "Noto 思源黑體",
+  "noto serif cjk tc": "Noto 思源宋體 CJK",
+  "noto serif tc": "Noto 思源宋體",
+  "source han sans tc": "思源黑體",
+  "source han sans tw": "思源黑體 TW",
+  "source han serif tc": "思源宋體",
+  "source han serif tw": "思源宋體 TW",
+  "source han mono tc": "思源等寬",
+
+  // Sarasa / Linux / Open-source TC fonts
+  "sarasa mono tc": "等距更紗黑體 TC",
+  "sarasa fixed tc": "等寬更紗黑體 TC",
+  "sarasa gothic tc": "更紗黑體 TC",
+  "sarasa term tc": "更紗終端黑體 TC",
+  "ar pl uming tw": "文鼎 PL 細上海宋",
+  "ar pl ukai tw": "文鼎 PL 中楷",
+  "wenquanyi micro hei": "文泉驛微米黑",
+  "wenquanyi micro hei mono": "文泉驛等寬微米黑",
+  "wenquanyi zen hei": "文泉驛正黑",
+  "wenquanyi zen hei mono": "文泉驛等寬正黑",
+  "taipei sans tc beta": "台北黑體",
+  iansui: "芫荽",
+  "lxgw wenkai tc": "霞鶩文楷 TC",
+  "lxgw wenkai mono tc": "霞鶩文楷等寬 TC",
+  "chiron hei hk": "昭源黑體",
+  "chiron sung hk": "昭源宋體",
+  "gensenrounded tw": "源泉圓體",
+  "gensenrounded2 tw": "源泉圓體",
+  "genyogothic tw": "源樣黑體",
+  "genyogothic2 tw": "源樣黑體",
+  "genyomin tw": "源樣明體",
+  "genyomin2 tw": "源樣明體",
+  genjyuugothic: "源柔黑體",
+  "tw-kai": "全字庫正楷體",
+  "tw-sung": "全字庫正宋體",
+
+  // Generic CSS family
+  monospace: "系統等寬字型",
+};
+
+function hasNonAscii(str) {
+  return typeof str === "string" && /[^\x00-\x7f]/.test(str);
+}
+
+/**
+ * Resolves a localized display name for a font family in the active locale.
+ * Prefers SFNT zh-TW name from scanned local fonts, then well-known map, then
+ * SFNT zh-CN name, falling back to the canonical family name.
+ */
+export function getLocalizedFontName(
+  fontName,
+  { locale = "", localFontNames = null } = {},
+) {
+  if (!fontName || typeof fontName !== "string") return "";
+  const trimmed = fontName.trim().replace(/^['"]|['"]$/g, "");
+  if (!trimmed) return "";
+
+  let rawLocale = locale;
+  if (!rawLocale && typeof document !== "undefined" && document.documentElement?.lang) {
+    rawLocale = document.documentElement.lang;
+  }
+  const normLocale = String(rawLocale || "").toLowerCase().replace("-", "_");
+  if (!normLocale.startsWith("zh")) {
+    return trimmed;
+  }
+
+  const lower = trimmed.toLowerCase();
+  const localEntry =
+    localFontNames instanceof Map
+      ? localFontNames.get(lower)
+      : localFontNames && typeof localFontNames === "object"
+        ? localFontNames[lower]
+        : null;
+
+  if (localEntry?.zhTw && hasNonAscii(localEntry.zhTw)) {
+    return localEntry.zhTw;
+  }
+  if (WELL_KNOWN_ZH_TW_FONT_NAMES[lower]) {
+    return WELL_KNOWN_ZH_TW_FONT_NAMES[lower];
+  }
+  if (localEntry?.zhCn && hasNonAscii(localEntry.zhCn)) {
+    return localEntry.zhCn;
+  }
+  return trimmed;
+}
+
+/**
+ * Builds a canonical-name -> display-label map for a dropdown, disambiguating
+ * collisions (e.g. two installed fonts sharing "標楷體") with "(canonical)".
+ */
+export function formatFontOptionLabels(fontList, options = {}) {
+  const labels = new Map();
+  if (!Array.isArray(fontList) || fontList.length === 0) return labels;
+
+  const counts = new Map();
+  for (const f of fontList) {
+    if (!f || labels.has(f)) continue;
+    const label = getLocalizedFontName(f, options);
+    labels.set(f, label);
+    counts.set(label, (counts.get(label) || 0) + 1);
+  }
+  for (const [f, label] of labels.entries()) {
+    if (counts.get(label) > 1 && label.toLowerCase() !== f.toLowerCase()) {
+      labels.set(f, `${label} (${f})`);
+    }
+  }
+  return labels;
+}
+
 /**
  * Curated preset fonts popular for terminal rendering.
  */
@@ -626,80 +792,241 @@ function cmapHasCodePoint(view, offset, cp) {
   return false;
 }
 
+function decodeNameBytes(bytes, encoding) {
+  if (typeof TextDecoder === "undefined") {
+    if (encoding === "utf-16be") {
+      let out = "";
+      for (let i = 0; i + 1 < bytes.length; i += 2) {
+        out += String.fromCharCode((bytes[i] << 8) | bytes[i + 1]);
+      }
+      return out;
+    }
+    return "";
+  }
+  try {
+    return new TextDecoder(encoding).decode(bytes);
+  } catch (e) {
+    return "";
+  }
+}
+
 /**
- * Reads only the SFNT table directory and cmap table from a FontData Blob
- * (via blob.slice) to check exact Traditional Chinese and ASCII glyph coverage.
+ * Extracts localized Traditional/Simplified Chinese and English family names
+ * from an OpenType SFNT `name` table, preferring Name ID 16 over Name ID 1.
  */
-export async function inspectFontBlobCoverage(blob) {
+export function parseSfntLocalizedNames(view, offset = 0) {
+  const result = { zhTw: "", zhCn: "", en: "" };
+  if (!view || offset + 6 > view.byteLength) return result;
+  const count = view.getUint16(offset + 2, false);
+  const strBase = offset + view.getUint16(offset + 4, false);
+  if (strBase > view.byteLength) return result;
+
+  const best = {
+    zhTw: { rank: 99, val: "" },
+    zhCn: { rank: 99, val: "" },
+    en: { rank: 99, val: "" },
+  };
+  const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+
+  for (let i = 0; i < count; i++) {
+    const rec = offset + 6 + i * 12;
+    if (rec + 12 > view.byteLength) break;
+    const plat = view.getUint16(rec, false);
+    const enc = view.getUint16(rec + 2, false);
+    const lang = view.getUint16(rec + 4, false);
+    const nameId = view.getUint16(rec + 6, false);
+    if (nameId !== 16 && nameId !== 1) continue;
+
+    let slot = null;
+    let rank = 99;
+    let decoderEnc = null;
+
+    if (plat === 3 && (enc === 1 || enc === 10)) {
+      decoderEnc = "utf-16be";
+      if (lang === 0x0404) {
+        slot = "zhTw";
+        rank = nameId === 16 ? 1 : 2;
+      } else if (lang === 0x0c04 || lang === 0x1404) {
+        slot = "zhTw";
+        rank = nameId === 16 ? 3 : 4;
+      } else if (lang === 0x0804 || lang === 0x1004) {
+        slot = "zhCn";
+        rank = nameId === 16 ? 1 : 2;
+      } else if (lang === 0x0409) {
+        slot = "en";
+        rank = nameId === 16 ? 1 : 2;
+      }
+    } else if (plat === 1) {
+      if (enc === 2 && lang === 19) {
+        slot = "zhTw";
+        rank = nameId === 16 ? 5 : 6;
+        decoderEnc = "big5";
+      } else if (enc === 25 && lang === 33) {
+        slot = "zhCn";
+        rank = nameId === 16 ? 3 : 4;
+        decoderEnc = "gb18030";
+      } else if (enc === 0 && lang === 0) {
+        slot = "en";
+        rank = nameId === 16 ? 3 : 4;
+        decoderEnc = "latin1";
+      }
+    }
+
+    if (!slot || rank >= best[slot].rank) continue;
+
+    const len = view.getUint16(rec + 8, false);
+    const sOff = strBase + view.getUint16(rec + 10, false);
+    if (len === 0 || sOff + len > view.byteLength) continue;
+    const raw = decodeNameBytes(bytes.subarray(sOff, sOff + len), decoderEnc)
+      .replace(/\0/g, "")
+      .trim();
+    if (!raw) continue;
+    best[slot] = { rank, val: raw };
+  }
+
+  result.zhTw = best.zhTw.val;
+  result.zhCn = best.zhCn.val;
+  result.en = best.en.val;
+  return result;
+}
+
+async function readSfntTableOffsets(blob, sfntOff) {
+  const hdrBuf = await blob.slice(sfntOff, sfntOff + 4096).arrayBuffer();
+  if (hdrBuf.byteLength < 12) return null;
+  let view = new DataView(hdrBuf);
+  const numTables = view.getUint16(4, false);
+  const dirEnd = 12 + numTables * 16;
+  if (dirEnd > view.byteLength) {
+    const fullDir = await blob.slice(sfntOff, sfntOff + dirEnd).arrayBuffer();
+    if (fullDir.byteLength < dirEnd) return null;
+    view = new DataView(fullDir);
+  }
+  const tables = {};
+  for (let i = 0; i < numTables; i++) {
+    const rec = 12 + i * 16;
+    const tag = view.getUint32(rec, false);
+    if (tag === 0x636d6170 || tag === 0x6e616d65) {
+      tables[tag === 0x636d6170 ? "cmap" : "name"] = {
+        off: view.getUint32(rec + 8, false),
+        len: view.getUint32(rec + 12, false),
+      };
+    }
+  }
+  return tables;
+}
+
+/**
+ * Reads the SFNT table directory, `cmap`, and `name` tables from a FontData
+ * Blob (via blob.slice) for exact TC/ASCII coverage and localized family names.
+ */
+export async function inspectFontBlob(blob, expectedFamily = "") {
   if (!blob || typeof blob.slice !== "function") {
     return null;
   }
   try {
     const hdrBuf = await blob.slice(0, 4096).arrayBuffer();
     if (hdrBuf.byteLength < 12) return null;
-    let view = new DataView(hdrBuf);
+    const hdrView = new DataView(hdrBuf);
     let sfntOff = 0;
-    const tag = view.getUint32(0, false);
+    const tag = hdrView.getUint32(0, false);
+
     if (tag === 0x74746366) {
       // 'ttcf' collection header
       if (hdrBuf.byteLength < 16) return null;
-      sfntOff = view.getUint32(12, false);
-    }
-    if (sfntOff + 12 > hdrBuf.byteLength) {
-      const extBuf = await blob.slice(sfntOff, sfntOff + 4096).arrayBuffer();
-      if (extBuf.byteLength < 12) return null;
-      view = new DataView(extBuf);
-      sfntOff = 0;
-    }
-    const numTables = view.getUint16(sfntOff + 4, false);
-    const dirEnd = sfntOff + 12 + numTables * 16;
-    if (dirEnd > view.byteLength) {
-      const fullDir = await blob.slice(0, dirEnd).arrayBuffer();
-      if (fullDir.byteLength < dirEnd) return null;
-      view = new DataView(fullDir);
-    }
-    let cmapOff = -1;
-    let cmapLen = 0;
-    for (let i = 0; i < numTables; i++) {
-      const rec = sfntOff + 12 + i * 16;
-      if (view.getUint32(rec, false) === 0x636d6170) {
-        cmapOff = view.getUint32(rec + 8, false);
-        cmapLen = view.getUint32(rec + 12, false);
-        break;
+      const numFonts = Math.min(hdrView.getUint32(8, false), 32);
+      sfntOff = hdrView.getUint32(12, false);
+      const targetLower = (expectedFamily || "").trim().toLowerCase();
+      if (targetLower && numFonts > 1) {
+        for (let f = 0; f < numFonts; f++) {
+          if (12 + (f + 1) * 4 > hdrBuf.byteLength) break;
+          const off = hdrView.getUint32(12 + f * 4, false);
+          const tbls = await readSfntTableOffsets(blob, off);
+          if (!tbls?.name || tbls.name.len < 6 || tbls.name.len > 512 * 1024) {
+            continue;
+          }
+          const nb = await blob
+            .slice(tbls.name.off, tbls.name.off + tbls.name.len)
+            .arrayBuffer();
+          const names = parseSfntLocalizedNames(new DataView(nb), 0);
+          if (names.en && names.en.toLowerCase() === targetLower) {
+            sfntOff = off;
+            break;
+          }
+        }
       }
     }
-    if (cmapOff < 0 || cmapLen < 4 || cmapLen > 8 * 1024 * 1024) {
-      return { hasCjk: false, hasAscii: false };
-    }
-    const cmapBuf = await blob.slice(cmapOff, cmapOff + cmapLen).arrayBuffer();
-    const cmapView = new DataView(cmapBuf);
-    return {
-      hasCjk: TC_PROBE_CODEPOINTS.every((cp) => cmapHasCodePoint(cmapView, 0, cp)),
-      hasAscii: ASCII_PROBE_CODEPOINTS.every((cp) =>
+
+    const tables = await readSfntTableOffsets(blob, sfntOff);
+    if (!tables) return null;
+
+    const cmapInfo = tables.cmap;
+    const nameInfo = tables.name;
+    const [cmapBuf, nameBuf] = await Promise.all([
+      cmapInfo && cmapInfo.len >= 4 && cmapInfo.len <= 8 * 1024 * 1024
+        ? blob.slice(cmapInfo.off, cmapInfo.off + cmapInfo.len).arrayBuffer()
+        : Promise.resolve(null),
+      nameInfo && nameInfo.len >= 6 && nameInfo.len <= 512 * 1024
+        ? blob.slice(nameInfo.off, nameInfo.off + nameInfo.len).arrayBuffer()
+        : Promise.resolve(null),
+    ]);
+
+    let hasCjk = false;
+    let hasAscii = false;
+    if (cmapBuf) {
+      const cmapView = new DataView(cmapBuf);
+      hasCjk = TC_PROBE_CODEPOINTS.every((cp) => cmapHasCodePoint(cmapView, 0, cp));
+      hasAscii = ASCII_PROBE_CODEPOINTS.every((cp) =>
         cmapHasCodePoint(cmapView, 0, cp),
-      ),
-    };
+      );
+    }
+
+    let localizedNames = null;
+    if (nameBuf) {
+      const parsed = parseSfntLocalizedNames(new DataView(nameBuf), 0);
+      if (parsed.zhTw || parsed.zhCn) {
+        localizedNames = {};
+        if (parsed.zhTw) localizedNames.zhTw = parsed.zhTw;
+        if (parsed.zhCn) localizedNames.zhCn = parsed.zhCn;
+      }
+    }
+
+    return { hasCjk, hasAscii, localizedNames };
   } catch (e) {
     return null;
   }
 }
 
 /**
+ * Reads only the SFNT table directory and cmap table from a FontData Blob
+ * (via blob.slice) to check exact Traditional Chinese and ASCII glyph coverage.
+ */
+export async function inspectFontBlobCoverage(blob) {
+  const info = await inspectFontBlob(blob);
+  if (!info) return null;
+  return { hasCjk: info.hasCjk, hasAscii: info.hasAscii };
+}
+
+function getFontStylePriority(style) {
+  const s = (style || "").toLowerCase();
+  if (/\b(regular|normal|book)\b/.test(s)) return 3;
+  if (/\b(light|medium)\b/.test(s)) return 2;
+  return 1;
+}
+
+/**
  * Classifies FontData entries from window.queryLocalFonts() into CJK and ASCII
- * font family lists by reading each font's exact OpenType cmap table.
+ * font family lists by reading each font's exact OpenType cmap/name tables.
  */
 export async function classifyLocalFonts(fontDataList, customCanvas) {
   if (!Array.isArray(fontDataList) || fontDataList.length === 0) {
-    return { cjkFonts: [], asciiFonts: [], totalCount: 0 };
+    return { cjkFonts: [], asciiFonts: [], localizedNames: {}, totalCount: 0 };
   }
   const byFamily = new Map();
   for (const fd of fontDataList) {
     const fam = fd && typeof fd.family === "string" ? fd.family.trim() : "";
     if (!fam) continue;
     const prev = byFamily.get(fam);
-    if (!prev) {
-      byFamily.set(fam, fd);
-    } else if (/regular|normal|light/i.test(fd.style || "") && !/regular|normal/i.test(prev.style || "")) {
+    if (!prev || getFontStylePriority(fd.style) > getFontStylePriority(prev.style)) {
       byFamily.set(fam, fd);
     }
   }
@@ -709,6 +1036,7 @@ export async function classifyLocalFonts(fontDataList, customCanvas) {
   );
   const cjkFonts = [];
   const asciiFonts = [];
+  const localizedNames = {};
   const fallbackNames = [];
 
   const BATCH_SIZE = 20;
@@ -719,17 +1047,20 @@ export async function classifyLocalFonts(fontDataList, customCanvas) {
         if (typeof fd.blob === "function") {
           try {
             const blob = await fd.blob();
-            const cov = await inspectFontBlobCoverage(blob);
-            if (cov) return { fam, cov };
+            const info = await inspectFontBlob(blob, fam);
+            if (info) return { fam, info };
           } catch (e) {}
         }
-        return { fam, cov: null };
+        return { fam, info: null };
       }),
     );
-    for (const { fam, cov } of results) {
-      if (cov) {
-        if (cov.hasCjk && !isBbsSymbolFont(fam)) cjkFonts.push(fam);
-        if (cov.hasAscii) asciiFonts.push(fam);
+    for (const { fam, info } of results) {
+      if (info) {
+        if (info.hasCjk && !isBbsSymbolFont(fam)) cjkFonts.push(fam);
+        if (info.hasAscii) asciiFonts.push(fam);
+        if (info.localizedNames) {
+          localizedNames[fam.toLowerCase()] = info.localizedNames;
+        }
       } else {
         fallbackNames.push(fam);
       }
@@ -747,7 +1078,7 @@ export async function classifyLocalFonts(fontDataList, customCanvas) {
     asciiFonts.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
   }
 
-  return { cjkFonts, asciiFonts, totalCount: entries.length };
+  return { cjkFonts, asciiFonts, localizedNames, totalCount: entries.length };
 }
 
 const CJK_PROBE_TEXT = "永國鬱體";

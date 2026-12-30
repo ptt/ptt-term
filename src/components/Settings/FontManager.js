@@ -1,6 +1,6 @@
 import React from "react";
 import cx from "classnames";
-import { _ } from "../../js/i18n";
+import { _, getActiveLocale } from "../../js/i18n";
 import {
   DEFAULT_PREFS,
   FONT_WEIGHT_OPTIONS,
@@ -13,8 +13,10 @@ import {
   SYMBOL_FONT_OPTIONS,
   classifyLocalFonts,
   filterAvailableFonts,
+  formatFontOptionLabels,
   getAsciiLetterSpacingEm,
   getAutoCjkFontName,
+  getLocalizedFontName,
   hasCjkGlyphs,
   isFontAvailable,
   resolveFontStacks,
@@ -29,6 +31,7 @@ export class FontManager extends React.Component {
     customFontName: "",
     deviceCjkFonts: [],
     deviceAsciiFonts: [],
+    deviceLocalizedNames: {},
     deviceTotalCount: 0,
     isQuerying: false,
     hasQueried: false,
@@ -143,11 +146,12 @@ export class FontManager extends React.Component {
     this.setState({ isQuerying: true, queryError: null });
     try {
       const fonts = await window.queryLocalFonts();
-      const { cjkFonts, asciiFonts, totalCount } =
+      const { cjkFonts, asciiFonts, localizedNames, totalCount } =
         await classifyLocalFonts(fonts);
       this.setState({
         deviceCjkFonts: cjkFonts,
         deviceAsciiFonts: asciiFonts,
+        deviceLocalizedNames: localizedNames || {},
         deviceTotalCount: totalCount,
         hasQueried: true,
         isQuerying: false,
@@ -188,8 +192,10 @@ export class FontManager extends React.Component {
     deviceFonts = [],
     canQueryLocalFonts,
   }) {
-    const { customTarget, customFontName } = this.state;
+    const { customTarget, customFontName, deviceLocalizedNames } = this.state;
     const isCustom = customTarget === slotKey;
+    const locale = getActiveLocale();
+    const labelOpts = { locale, localFontNames: deviceLocalizedNames };
     const availPresets = filterAvailableFonts(presetFonts).filter(
       (f) => !extraTopOptions.some((o) => o.value === f)
     );
@@ -206,6 +212,22 @@ export class FontManager extends React.Component {
       ...extraDeviceFonts,
     ]);
     const hasCustomSavedValue = Boolean(value) && !knownValues.has(value);
+    const optionLabels = formatFontOptionLabels(
+      [
+        ...(hasCustomSavedValue ? [value] : []),
+        ...availPresets,
+        ...extraDeviceFonts,
+      ],
+      labelOpts
+    );
+    const sortLocale = locale.startsWith("zh") ? "zh-TW" : undefined;
+    const sortedExtraDeviceFonts = [...extraDeviceFonts].sort((a, b) =>
+      (optionLabels.get(a) || a).localeCompare(
+        optionLabels.get(b) || b,
+        sortLocale,
+        { sensitivity: "base" }
+      )
+    );
 
     return (
       <div className="FontManager__Field">
@@ -260,7 +282,9 @@ export class FontManager extends React.Component {
               </option>
             ))}
             <option value="">{defaultOptionLabel}</option>
-            {hasCustomSavedValue && <option value={value}>{value}</option>}
+            {hasCustomSavedValue && (
+              <option value={value}>{optionLabels.get(value) || value}</option>
+            )}
             {!canQueryLocalFonts && (
               <option value="__custom__">
                 {_("options_fontList_customOption")}
@@ -269,17 +293,17 @@ export class FontManager extends React.Component {
             <optgroup label={_("options_fontList_presetGroup")}>
               {availPresets.map((f) => (
                 <option key={`preset-${f}`} value={f}>
-                  {f}
+                  {optionLabels.get(f) || f}
                 </option>
               ))}
             </optgroup>
-            {extraDeviceFonts.length > 0 && (
+            {sortedExtraDeviceFonts.length > 0 && (
               <optgroup
-                label={`${_("options_fontList_deviceGroup")} (${extraDeviceFonts.length})`}
+                label={`${_("options_fontList_deviceGroup")} (${sortedExtraDeviceFonts.length})`}
               >
-                {extraDeviceFonts.map((f) => (
+                {sortedExtraDeviceFonts.map((f) => (
                   <option key={`device-${f}`} value={f}>
-                    {f}
+                    {optionLabels.get(f) || f}
                   </option>
                 ))}
               </optgroup>
@@ -294,6 +318,7 @@ export class FontManager extends React.Component {
     const {
       deviceCjkFonts,
       deviceAsciiFonts,
+      deviceLocalizedNames,
       deviceTotalCount,
       isQuerying,
       hasQueried,
@@ -302,6 +327,7 @@ export class FontManager extends React.Component {
     const { fontCjk, fontAscii, fontSymbol, fontWeight } = this.getSlotValues();
     const canQueryLocalFonts =
       typeof window !== "undefined" && "queryLocalFonts" in window;
+    const locale = getActiveLocale();
 
     const stacks = resolveFontStacks({ fontCjk, fontAscii, fontSymbol });
     const asciiLsEm = getAsciiLetterSpacingEm(stacks.asciiFont);
@@ -315,8 +341,14 @@ export class FontManager extends React.Component {
     const symStyle = { fontFamily: stacks.symbolFont };
 
     const autoCjkName = getAutoCjkFontName();
-    const autoCjkLabel = autoCjkName
-      ? _("options_fontCjk_autoNamed", [autoCjkName])
+    const autoCjkDisplay = autoCjkName
+      ? getLocalizedFontName(autoCjkName, {
+          locale,
+          localFontNames: deviceLocalizedNames,
+        })
+      : "";
+    const autoCjkLabel = autoCjkDisplay
+      ? _("options_fontCjk_autoNamed", [autoCjkDisplay])
       : _("options_fontCjk_auto");
 
     return (

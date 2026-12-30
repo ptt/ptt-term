@@ -9,6 +9,7 @@ import {
   PRESET_CJK_FONTS,
   PRESET_ASCII_FONTS,
   SYMBOL_FONT_OPTIONS,
+  WELL_KNOWN_ZH_TW_FONT_NAMES,
   isBbsSymbolFont,
   isBbsSymbolCodePoint,
   isBbsSymbolChar,
@@ -21,8 +22,12 @@ import {
   hasAsciiGlyphs,
   filterCjkFonts,
   filterAsciiFonts,
+  parseSfntLocalizedNames,
+  inspectFontBlob,
   inspectFontBlobCoverage,
   classifyLocalFonts,
+  getLocalizedFontName,
+  formatFontOptionLabels,
   getAsciiWidthRatio,
   getAsciiLetterSpacingEm,
   getAutoCjkFontName,
@@ -419,6 +424,123 @@ test("inspectFontBlobCoverage and classifyLocalFonts inspect real SFNT cmap tabl
   assert.deepEqual(classified.cjkFonts, ["Heiti TC"]);
   assert.deepEqual(classified.asciiFonts, ["Heiti TC", "Menlo", "Sarasa TWBBS", "SimHei"]);
   assert.equal(classified.totalCount, 5);
+});
+
+test("font name localization resolves SFNT name table and well-known zh_TW names", async () => {
+  // Every preset CJK font has a Traditional Chinese display name
+  for (const font of PRESET_CJK_FONTS) {
+    assert(
+      WELL_KNOWN_ZH_TW_FONT_NAMES[font.toLowerCase()],
+      `Missing well-known zh_TW name for preset CJK font: ${font}`,
+    );
+  }
+
+  assert.equal(getLocalizedFontName("MingLiu", { locale: "zh_tw" }), "細明體");
+  assert.equal(getLocalizedFontName("PMingLiU", { locale: "zh_tw" }), "新細明體");
+  assert.equal(getLocalizedFontName("Microsoft JhengHei", { locale: "zh_tw" }), "微軟正黑體");
+  assert.equal(getLocalizedFontName("PingFang TC", { locale: "zh_tw" }), "蘋方-繁");
+  assert.equal(getLocalizedFontName("Heiti TC", { locale: "zh_tw" }), "黑體-繁");
+  assert.equal(getLocalizedFontName("DFKai-SB", { locale: "zh_tw" }), "標楷體");
+  assert.equal(getLocalizedFontName("BiauKaiTC", { locale: "zh_tw" }), "標楷體-繁");
+  assert.equal(getLocalizedFontName("Sarasa Mono TC", { locale: "zh_tw" }), "等距更紗黑體 TC");
+  assert.equal(getLocalizedFontName("monospace", { locale: "zh_tw" }), "系統等寬字型");
+  assert.equal(getLocalizedFontName("Consolas", { locale: "zh_tw" }), "Consolas");
+  assert.equal(getLocalizedFontName("MingLiu", { locale: "en_us" }), "MingLiu");
+  assert.equal(getLocalizedFontName("PingFang TC", { locale: "en" }), "PingFang TC");
+
+  // Priority: SFNT zh-TW (non-ASCII) > well-known zh-TW > SFNT zh-CN > canonical
+  const localNames = {
+    "my custom tc": { zhTw: "自訂黑體" },
+    "noto sans cjk tc": { zhTw: "Noto Sans CJK TC" }, // ASCII-only -> falls back to well-known
+    "some sc font": { zhCn: "某种字体" },
+    "microsoft yahei": { zhCn: "微软雅黑" }, // well-known TC beats SFNT SC
+  };
+  assert.equal(
+    getLocalizedFontName("My Custom TC", { locale: "zh_tw", localFontNames: localNames }),
+    "自訂黑體",
+  );
+  assert.equal(
+    getLocalizedFontName("Noto Sans CJK TC", { locale: "zh_tw", localFontNames: localNames }),
+    "Noto 思源黑體 CJK",
+  );
+  assert.equal(
+    getLocalizedFontName("Some SC Font", { locale: "zh_tw", localFontNames: localNames }),
+    "某种字体",
+  );
+  assert.equal(
+    getLocalizedFontName("Microsoft YaHei", { locale: "zh_tw", localFontNames: localNames }),
+    "微軟雅黑體",
+  );
+
+  // Disambiguate colliding display names in the same select dropdown
+  const labels = formatFontOptionLabels(["BiauKai", "DFKai-SB", "MingLiu"], {
+    locale: "zh_tw",
+  });
+  assert.equal(labels.get("BiauKai"), "標楷體 (BiauKai)");
+  assert.equal(labels.get("DFKai-SB"), "標楷體 (DFKai-SB)");
+  assert.equal(labels.get("MingLiu"), "細明體");
+
+  // Build minimal SFNT with a `name` table (Name ID 16 preferred over Name ID 1)
+  function encodeUtf16Be(str) {
+    const out = new Uint8Array(str.length * 2);
+    for (let i = 0; i < str.length; i++) {
+      const code = str.charCodeAt(i);
+      out[i * 2] = (code >> 8) & 0xff;
+      out[i * 2 + 1] = code & 0xff;
+    }
+    return out;
+  }
+  function makeNameTable(records) {
+    const encoded = records.map((r) => ({ ...r, bytes: encodeUtf16Be(r.str) }));
+    const strBase = 6 + encoded.length * 12;
+    const strBytesLen = encoded.reduce((sum, r) => sum + r.bytes.length, 0);
+    const buf = new ArrayBuffer(strBase + strBytesLen);
+    const v = new DataView(buf);
+    const u8 = new Uint8Array(buf);
+    v.setUint16(0, 0, false);
+    v.setUint16(2, encoded.length, false);
+    v.setUint16(4, strBase, false);
+    let sPos = 0;
+    for (let i = 0; i < encoded.length; i++) {
+      const r = encoded[i];
+      const off = 6 + i * 12;
+      v.setUint16(off, r.plat ?? 3, false);
+      v.setUint16(off + 2, r.enc ?? 1, false);
+      v.setUint16(off + 4, r.lang, false);
+      v.setUint16(off + 6, r.nameId, false);
+      v.setUint16(off + 8, r.bytes.length, false);
+      v.setUint16(off + 10, sPos, false);
+      u8.set(r.bytes, strBase + sPos);
+      sPos += r.bytes.length;
+    }
+    return new Uint8Array(buf);
+  }
+
+  const nameTbl = makeNameTable([
+    { lang: 0x0404, nameId: 1, str: "微軟正黑體 Light" },
+    { lang: 0x0404, nameId: 16, str: "微軟正黑體" },
+    { lang: 0x0804, nameId: 16, str: "微软正黑体" },
+    { lang: 0x0409, nameId: 16, str: "Microsoft JhengHei" },
+  ]);
+  const parsed = parseSfntLocalizedNames(new DataView(nameTbl.buffer), 0);
+  assert.deepEqual(parsed, {
+    zhTw: "微軟正黑體",
+    zhCn: "微软正黑体",
+    en: "Microsoft JhengHei",
+  });
+
+  // Wrap name table into SFNT blob and verify inspectFontBlob extracts localizedNames
+  const sfntTotal = 12 + 16 + nameTbl.length;
+  const sfntBuf = new ArrayBuffer(sfntTotal);
+  const sv = new DataView(sfntBuf);
+  sv.setUint32(0, 0x00010000, false);
+  sv.setUint16(4, 1, false);
+  sv.setUint32(12, 0x6e616d65, false); // 'name'
+  sv.setUint32(20, 28, false);
+  sv.setUint32(24, nameTbl.length, false);
+  new Uint8Array(sfntBuf).set(nameTbl, 28);
+  const info = await inspectFontBlob(new Blob([sfntBuf]), "Microsoft JhengHei");
+  assert.deepEqual(info.localizedNames, { zhTw: "微軟正黑體", zhCn: "微软正黑体" });
 });
 
 test("getAsciiWidthRatio and getAsciiLetterSpacingEm compute letter-spacing compensation for Courier and wide monospace fonts", () => {

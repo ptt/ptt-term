@@ -691,29 +691,29 @@ test('readValuesWithDefault performs one-off fontFace migration to Sarasa TWBBS 
 
 test('normalizeFontWeight and readValuesWithDefault handle 200/300/400/600 weights', () => {
   assert.deepEqual(FONT_WEIGHT_OPTIONS, [200, 300, 400, 600]);
-  assert.equal(DEFAULT_PREFS.fontWeight, 400);
+  assert.equal(DEFAULT_PREFS.fontWeight, 300);
   assert.equal(normalizeFontWeight(200), 200);
   assert.equal(normalizeFontWeight(300), 300);
   assert.equal(normalizeFontWeight('300'), 300);
   assert.equal(normalizeFontWeight(400), 400);
   assert.equal(normalizeFontWeight(600), 600);
-  assert.equal(normalizeFontWeight(500), 400);
-  assert.equal(normalizeFontWeight(700), 400);
-  assert.equal(normalizeFontWeight('bold'), 400);
-  assert.equal(normalizeFontWeight(undefined), 400);
+  assert.equal(normalizeFontWeight(500), 300);
+  assert.equal(normalizeFontWeight(700), 300);
+  assert.equal(normalizeFontWeight('bold'), 300);
+  assert.equal(normalizeFontWeight(undefined), 300);
 
   const originalWindow = globalThis.window;
   try {
     const mockStorage = new MockLocalStorage();
     globalThis.window = { localStorage: mockStorage };
 
-    assert.equal(readValuesWithDefault().fontWeight, 400);
-
-    updatePrefs({ fontWeight: 300 });
     assert.equal(readValuesWithDefault().fontWeight, 300);
 
-    updatePrefs({ fontWeight: 999 });
+    updatePrefs({ fontWeight: 400 });
     assert.equal(readValuesWithDefault().fontWeight, 400);
+
+    updatePrefs({ fontWeight: 999 });
+    assert.equal(readValuesWithDefault().fontWeight, 300);
 
     // Explicit 3-slot fonts persist and sync combined fontFace
     updatePrefs({ fontCjk: 'Heiti TC', fontAscii: 'Menlo', fontSymbol: 'Sarasa TWBBS' });

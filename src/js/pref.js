@@ -79,7 +79,7 @@ export const DEFAULT_PREFS = {
   fontCjk: "",
   fontAscii: "Sarasa TWBBS",
   fontSymbol: "Sarasa TWBBS",
-  fontWeight: 400,
+  fontWeight: 300,
   fontSize: 24,
   fontSizePortrait: 16,
   termSize: { cols: 80, rows: 24 },

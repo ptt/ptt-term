@@ -442,7 +442,7 @@
     "message": "跟隨字型"
   },
   "options_fontWeight": {
-    "message": "字重"
+    "message": "字體粗細"
   },
   "options_fontWeight_200": {
     "message": "極細"
@@ -457,7 +457,7 @@
     "message": "半粗"
   },
   "options_fontWeight_desc": {
-    "message": "同時套用於 Sarasa TWBBS 與支援多字重的系統字型（例如 macOS 的 Heiti TC / PingFang TC、Windows 的微軟正黑體）。"
+    "message": "同時套用於 Sarasa TWBBS 與支援多種粗細的系統字型（例如 macOS 的黑體-繁 / 蘋方-繁、Windows 的微軟正黑體）。"
   },
   "options_fontFaceAndPriority": {
     "message": "字型與優先順序"

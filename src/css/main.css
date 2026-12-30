@@ -116,7 +116,7 @@ img.hyperLinkPreview {
       monospace
     )
   );
-  font-weight: var(--font-weight, 400);
+  font-weight: var(--font-weight, 300);
   font-size: 26px;
   line-height: 100%;
   margin-top: 0px;
@@ -214,7 +214,7 @@ span[data-type="termline"],
       monospace
     )
   );
-  font-weight: var(--font-weight, 400);
+  font-weight: var(--font-weight, 300);
 }
 
 #easyReadingOverlay * {
@@ -344,7 +344,7 @@ span[data-type="termline"],
 
 .terminal_display {
   font-family: var(--font-face, MingLiu, monospace);
-  font-weight: var(--font-weight, 400);
+  font-weight: var(--font-weight, 300);
   font-size: 26px;
   line-height: 26px;
   white-space: pre;
