@@ -435,30 +435,33 @@ export class TermView extends EventEmitter {
     }
     const requested = this._requestedWebFonts || (this._requestedWebFonts = new Set());
     const weight = normalizeFontWeight(fontWeight);
-    const fonts = parseFontList(fontFace);
-    for (const f of fonts) {
-      const lower = f.toLowerCase();
-      if (lower === 'sarasa twbbs') {
-        const key = `${lower}:${weight}`;
-        if (!requested.has(key)) {
-          requested.add(key);
-          try {
-            document.fonts
-              .load(`${weight} 16px "Sarasa TWBBS"`, 'A')
-              .then(() => {
-                if (this.fontWeight === weight) {
-                  this.redraw(true);
-                }
-              })
-              .catch(() => {});
-          } catch (e) {}
-        }
-      } else if (lower === 'pietty bbs mono' && !requested.has(lower)) {
-        requested.add(lower);
+    // Only load bundled webfonts that are active in fontAscii or fontSymbol.
+    const primaryNames = new Set(
+      [this.fontAscii, this.fontSymbol]
+        .filter((f) => typeof f === 'string' && f.trim())
+        .map((f) => f.trim().replace(/^['"]|['"]$/g, '').toLowerCase()),
+    );
+    if (primaryNames.size === 0) {
+      const first = parseFontList(fontFace)[0];
+      if (first) primaryNames.add(first.toLowerCase());
+    }
+    const bundled = [
+      ['pietty bbs mono', 'PieTTY BBS Mono'],
+      ['sarasa twbbs', 'Sarasa TWBBS'],
+    ];
+    for (const [lower, family] of bundled) {
+      if (!primaryNames.has(lower)) continue;
+      const key = `${lower}:${weight}`;
+      if (!requested.has(key)) {
+        requested.add(key);
         try {
           document.fonts
-            .load('16px "PieTTY BBS Mono"', 'A')
-            .then(() => this.redraw(true))
+            .load(`${weight} 16px "${family}"`, 'A')
+            .then(() => {
+              if (this.fontWeight === weight) {
+                this.redraw(true);
+              }
+            })
             .catch(() => {});
         } catch (e) {}
       }

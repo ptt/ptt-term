@@ -202,6 +202,7 @@ test("FontManager renders 3-slot selectors, live preview, device font query, and
     "options_fontCjk",
     "options_fontCjk_auto",
     "options_fontAscii",
+    "options_fontAscii_piettyBbsMono",
     "options_fontAscii_sarasaTwbbs",
     "options_fontAscii_followCjk",
     "options_fontSymbol",
@@ -227,10 +228,28 @@ test("resolveFontStacks, extractFontSlotsFromFontFace, and isBbsSymbolChar separ
   assert(PRESET_ASCII_FONTS.includes("Sarasa TWBBS"));
   assert(PRESET_ASCII_FONTS.includes("Menlo"));
   assert.deepEqual(SYMBOL_FONT_OPTIONS, [
-    "Sarasa TWBBS",
     "PieTTY BBS Mono",
+    "Sarasa TWBBS",
     "none",
   ]);
+
+  // PieTTY BBS Mono symbol slot falls back directly to CJK without chaining Sarasa TWBBS
+  const piettyStacks = resolveFontStacks({
+    fontCjk: "Heiti TC",
+    fontAscii: "PieTTY BBS Mono",
+    fontSymbol: "PieTTY BBS Mono",
+  });
+  assert.equal(parseFontList(piettyStacks.asciiFont)[0], "PieTTY BBS Mono");
+  assert(!parseFontList(piettyStacks.asciiFont).includes("Sarasa TWBBS"));
+  assert.deepEqual(parseFontList(piettyStacks.symbolFont).slice(0, 2), [
+    "PieTTY BBS Mono",
+    "Heiti TC",
+  ]);
+  assert(!parseFontList(piettyStacks.symbolFont).includes("Sarasa TWBBS"));
+  assert.deepEqual(
+    extractFontSlotsFromFontFace(piettyStacks.fontFace),
+    { fontCjk: "Heiti TC", fontAscii: "PieTTY BBS Mono", fontSymbol: "PieTTY BBS Mono" },
+  );
 
   // Distinct CJK + ASCII + Symbol slots
   const stacks = resolveFontStacks({
@@ -706,13 +725,16 @@ test("getAsciiWidthRatio and getAsciiLetterSpacingEm prevent squished text in DO
   }
 });
 
-test("Sarasa TWBBS and PieTTY BBS Mono bundled webfonts are valid WOFF2", () => {
+test("Sarasa TWBBS and PieTTY BBS Mono bundled multi-weight webfonts are valid WOFF2", () => {
   const weightFiles = [
     "sarasa-twbbs-extralight.woff2",
     "sarasa-twbbs-light.woff2",
     "sarasa-twbbs.woff2",
     "sarasa-twbbs-semibold.woff2",
+    "pietty-bbs-mono-extralight.woff2",
+    "pietty-bbs-mono-light.woff2",
     "pietty-bbs-mono.woff2",
+    "pietty-bbs-mono-semibold.woff2",
   ];
   const licensePath = path.resolve("src/fonts/OFL-Sarasa.txt");
   const piettyLicensePath = path.resolve("src/fonts/OFL-PieTTY-BBS-Mono.txt");
@@ -735,13 +757,14 @@ test("Sarasa TWBBS and PieTTY BBS Mono bundled webfonts are valid WOFF2", () => 
   assert(!fs.existsSync(path.resolve("src/fonts/symmingliu.woff2")), "symmingliu.woff2 should be removed");
 
   const defaultList = parseFontList(DEFAULT_PREFS.fontFace);
-  assert.equal(defaultList[0], "Sarasa TWBBS");
+  assert.equal(defaultList[0], "PieTTY BBS Mono");
   assert.equal(defaultList[1], "Microsoft JhengHei");
   assert.equal(defaultList[2], "PingFang TC");
+  assert(!defaultList.includes("Sarasa TWBBS"));
   assert.deepEqual(defaultList.slice(-2), ["MingLiu", "monospace"]);
   assert(!defaultList.includes("PMingLiU"));
-  assert.equal(DEFAULT_PREFS.fontAscii, "Sarasa TWBBS");
-  assert.equal(DEFAULT_PREFS.fontSymbol, "Sarasa TWBBS");
+  assert.equal(DEFAULT_PREFS.fontAscii, "PieTTY BBS Mono");
+  assert.equal(DEFAULT_PREFS.fontSymbol, "PieTTY BBS Mono");
   assert.equal(DEFAULT_PREFS.fontCjk, "");
 
   assert.equal(getAsciiWidthRatio(DEFAULT_PREFS.fontFace, null), 0.5);
@@ -771,7 +794,7 @@ test("migrateLegacyFontFace migrates SymMingLiu and MingLiu/PMingLiU cleanly acr
     migrateLegacyFontFace("PMingLiU, MingLiu, monospace", {
       checkFontAvailable: hasJhengHei,
     }),
-    "'Sarasa TWBBS', 'Microsoft JhengHei', PMingLiU, MingLiu, monospace",
+    "'PieTTY BBS Mono', 'Microsoft JhengHei', PMingLiU, MingLiu, monospace",
   );
 
   // 3. macOS / Linux list (no JhengHei): SymMingLiu -> PieTTY BBS Mono, order preserved

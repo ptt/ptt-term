@@ -429,8 +429,11 @@
   "options_fontAscii": {
     "message": "ASCII / Latin Font (Half-width)"
   },
+  "options_fontAscii_piettyBbsMono": {
+    "message": "PieTTY BBS Mono (Recommended)"
+  },
   "options_fontAscii_sarasaTwbbs": {
-    "message": "Sarasa TWBBS (Recommended)"
+    "message": "Sarasa TWBBS"
   },
   "options_fontAscii_followCjk": {
     "message": "Follow CJK Font"
@@ -457,7 +460,7 @@
     "message": "SemiBold"
   },
   "options_fontWeight_desc": {
-    "message": "Applies to Sarasa TWBBS and multi-weight system fonts (e.g. Heiti TC / PingFang TC on macOS, Microsoft JhengHei on Windows)."
+    "message": "Applies to PieTTY BBS Mono, Sarasa TWBBS, and multi-weight system fonts (e.g. Heiti TC / PingFang TC on macOS, Microsoft JhengHei on Windows)."
   },
   "options_fontFaceAndPriority": {
     "message": "Font Face and Priority"

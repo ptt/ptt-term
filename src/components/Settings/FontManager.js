@@ -393,6 +393,10 @@ export class FontManager extends React.Component {
           defaultOptionLabel: _("options_fontAscii_followCjk"),
           extraTopOptions: [
             {
+              value: "PieTTY BBS Mono",
+              label: _("options_fontAscii_piettyBbsMono"),
+            },
+            {
               value: "Sarasa TWBBS",
               label: _("options_fontAscii_sarasaTwbbs"),
             },

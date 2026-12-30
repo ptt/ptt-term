@@ -429,8 +429,11 @@
   "options_fontAscii": {
     "message": "英數字型（半形）"
   },
+  "options_fontAscii_piettyBbsMono": {
+    "message": "PieTTY BBS Mono（推薦）"
+  },
   "options_fontAscii_sarasaTwbbs": {
-    "message": "Sarasa TWBBS（推薦）"
+    "message": "Sarasa TWBBS"
   },
   "options_fontAscii_followCjk": {
     "message": "跟隨中文字型"
@@ -457,7 +460,7 @@
     "message": "半粗"
   },
   "options_fontWeight_desc": {
-    "message": "同時套用於 Sarasa TWBBS 與支援多種粗細的系統字型（例如 macOS 的黑體-繁 / 蘋方-繁、Windows 的微軟正黑體）。"
+    "message": "同時套用於 PieTTY BBS Mono、Sarasa TWBBS 與支援多種粗細的系統字型（例如 macOS 的黑體-繁 / 蘋方-繁、Windows 的微軟正黑體）。"
   },
   "options_fontFaceAndPriority": {
     "message": "字型與優先順序"

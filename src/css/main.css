@@ -1,7 +1,31 @@
 @font-face {
   font-family: "PieTTY BBS Mono";
+  src: url("../fonts/pietty-bbs-mono-extralight.woff2") format("woff2");
+  font-weight: 100 299;
+  unicode-range: U+0020-007E, U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF,
+    U+FE30-FF9F, U+FFE0-FFE6;
+}
+
+@font-face {
+  font-family: "PieTTY BBS Mono";
+  src: url("../fonts/pietty-bbs-mono-light.woff2") format("woff2");
+  font-weight: 300 399;
+  unicode-range: U+0020-007E, U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF,
+    U+FE30-FF9F, U+FFE0-FFE6;
+}
+
+@font-face {
+  font-family: "PieTTY BBS Mono";
   src: url("../fonts/pietty-bbs-mono.woff2") format("woff2");
-  font-weight: 100 900;
+  font-weight: 400 599;
+  unicode-range: U+0020-007E, U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF,
+    U+FE30-FF9F, U+FFE0-FFE6;
+}
+
+@font-face {
+  font-family: "PieTTY BBS Mono";
+  src: url("../fonts/pietty-bbs-mono-semibold.woff2") format("woff2");
+  font-weight: 600 900;
   unicode-range: U+0020-007E, U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF,
     U+FE30-FF9F, U+FFE0-FFE6;
 }
@@ -109,7 +133,7 @@ img.hyperLinkPreview {
   font-family: var(
     --font-cjk,
     var(--font-face,
-      "Sarasa TWBBS",
+      "PieTTY BBS Mono",
       "Microsoft JhengHei",
       "PingFang TC",
       "Noto Sans Mono CJK TC",
@@ -207,7 +231,7 @@ span[data-type="termline"],
   font-family: var(
     --font-cjk,
     var(--font-face,
-      "Sarasa TWBBS",
+      "PieTTY BBS Mono",
       "Microsoft JhengHei",
       "PingFang TC",
       "Noto Sans Mono CJK TC",

@@ -138,8 +138,8 @@ export const PRESET_CJK_FONTS = [
 ];
 
 export const PRESET_ASCII_FONTS = [
-  "Sarasa TWBBS",
   "PieTTY BBS Mono",
+  "Sarasa TWBBS",
   "Sarasa Mono TC",
   "Iosevka",
   "Cascadia Code",
@@ -163,8 +163,8 @@ export const PRESET_ASCII_FONTS = [
 ];
 
 export const SYMBOL_FONT_OPTIONS = [
-  "Sarasa TWBBS",
   "PieTTY BBS Mono",
+  "Sarasa TWBBS",
   "none",
 ];
 
@@ -338,8 +338,8 @@ export function formatFontOptionLabels(fontList, options = {}) {
  * Curated preset fonts popular for terminal rendering.
  */
 export const PRESET_FONTS = [
-  "Sarasa TWBBS",
   "PieTTY BBS Mono",
+  "Sarasa TWBBS",
   "Microsoft JhengHei",
   "PingFang TC",
   "Noto Sans Mono CJK TC",
@@ -441,15 +441,15 @@ function dedupeFontStack(list) {
  */
 export function resolveFontStacks({
   fontCjk = "",
-  fontAscii = "Sarasa TWBBS",
-  fontSymbol = "Sarasa TWBBS",
+  fontAscii = "PieTTY BBS Mono",
+  fontSymbol = "PieTTY BBS Mono",
   nav,
 } = {}) {
   const cjk = (fontCjk || "").trim();
   const ascii = (fontAscii || "").trim();
   const sym = SYMBOL_FONT_OPTIONS.includes(fontSymbol)
     ? fontSymbol
-    : "Sarasa TWBBS";
+    : "PieTTY BBS Mono";
 
   const cjkList = dedupeFontStack([cjk, ...getDefaultCjkFallback(nav)]);
   const asciiList = ascii ? dedupeFontStack([ascii, ...cjkList]) : cjkList;
@@ -478,8 +478,8 @@ export function extractFontSlotsFromFontFace(fontFace) {
   if (list.length === 0) {
     return {
       fontCjk: "",
-      fontAscii: "Sarasa TWBBS",
-      fontSymbol: "Sarasa TWBBS",
+      fontAscii: "PieTTY BBS Mono",
+      fontSymbol: "PieTTY BBS Mono",
     };
   }
 
@@ -626,8 +626,8 @@ export function migrateLegacyFontFace(
       result.splice(sarasaIdx + 1, 0, "Microsoft JhengHei");
     } else if (mingWasFirst) {
       // Avoid leaving proportional Microsoft JhengHei at index 0 with no monospace ahead of it
-      result.unshift("Sarasa TWBBS", "Microsoft JhengHei");
-      seen.add("sarasa twbbs");
+      result.unshift("PieTTY BBS Mono", "Microsoft JhengHei");
+      seen.add("pietty bbs mono");
     } else {
       // Custom non-MingLiu font precedes MingLiu (e.g. Consolas, MingLiu): replace in-place
       const insertAt = firstMingResultIdx >= 0 ? firstMingResultIdx : 0;
