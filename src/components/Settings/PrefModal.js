@@ -8,6 +8,7 @@ import {
   DEFAULT_PREFS,
   PREF_STORAGE_KEY,
   MOUSE_NAV_KEYS,
+  normalizeFontWeight,
   normalizeMouseButtonAction,
   getDefaultPrefs,
   readValuesWithDefault,
@@ -780,6 +781,33 @@ export class PrefModal extends React.Component {
     }
   };
 
+  handleFontSlotsChange = ({ fontCjk, fontAscii, fontSymbol, fontFace }) => {
+    this.setState((prevState) => ({
+      values: {
+        ...prevState.values,
+        fontCjk,
+        fontAscii,
+        fontSymbol,
+        fontFace,
+      },
+    }));
+    if (this.props.app?.view?.setFontSlots) {
+      this.props.app.view.setFontSlots({ fontCjk, fontAscii, fontSymbol });
+      this.props.app.view.redraw(true);
+    }
+  };
+
+  handleFontWeightChange = (weight) => {
+    const normalized = normalizeFontWeight(weight);
+    this.setState((prevState) => ({
+      values: changeNestedValue(prevState.values, "fontWeight", normalized),
+    }));
+    if (this.props.app?.view?.setFontWeight) {
+      this.props.app.view.setFontWeight(normalized);
+      this.props.app.view.redraw(true);
+    }
+  };
+
   handleNumberInputChange = ({ target: { name, value } }) => {
     this.setState((prevState) => {
       const numVal = name === "lineHeight" ? parseFloat(value) : parseInt(value, 10);
@@ -1539,16 +1567,13 @@ export class PrefModal extends React.Component {
                 />
                 <div className="PrefModal__TabBody">
                   <div className="form-group" id="fontFace">
-                    <label className="control-label" htmlFor="fontFaceInput">
-                      {_("options_fontFaceAndPriority")}
-                    </label>
                     <FontManager
-                      value={values.fontFace}
-                      onChange={(newFontFace) => {
-                        this.handleTextInputChange({
-                          target: { name: "fontFace", value: newFontFace },
-                        });
-                      }}
+                      fontCjk={values.fontCjk}
+                      fontAscii={values.fontAscii}
+                      fontSymbol={values.fontSymbol}
+                      fontWeight={normalizeFontWeight(values.fontWeight)}
+                      onSlotsChange={this.handleFontSlotsChange}
+                      onWeightChange={this.handleFontWeightChange}
                     />
                   </div>
                 </div>

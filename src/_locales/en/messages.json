@@ -411,6 +411,54 @@
   "options_fontFace": {
     "message": "Fonts"
   },
+  "options_fontPreview": {
+    "message": "Font Preview"
+  },
+  "options_fontCjk": {
+    "message": "CJK Font (Full-width)"
+  },
+  "options_fontCjk_auto": {
+    "message": "Auto (System Default Sans)"
+  },
+  "options_fontCjk_autoNamed": {
+    "message": "Auto ($1)"
+  },
+  "options_fontCjk_noCjkGlyphs": {
+    "message": "Font \"$1\" does not include Traditional Chinese glyphs"
+  },
+  "options_fontAscii": {
+    "message": "ASCII / Latin Font (Half-width)"
+  },
+  "options_fontAscii_sarasaTwbbs": {
+    "message": "Sarasa TWBBS (Recommended)"
+  },
+  "options_fontAscii_followCjk": {
+    "message": "Follow CJK Font"
+  },
+  "options_fontSymbol": {
+    "message": "BBS Symbol Font (Box / Wide Symbols)"
+  },
+  "options_fontSymbol_none": {
+    "message": "Follow Font"
+  },
+  "options_fontWeight": {
+    "message": "Font Weight"
+  },
+  "options_fontWeight_200": {
+    "message": "Extra Light"
+  },
+  "options_fontWeight_300": {
+    "message": "Light"
+  },
+  "options_fontWeight_400": {
+    "message": "Regular"
+  },
+  "options_fontWeight_600": {
+    "message": "SemiBold"
+  },
+  "options_fontWeight_desc": {
+    "message": "Applies to Sarasa TWBBS and multi-weight system fonts (e.g. Heiti TC / PingFang TC on macOS, Microsoft JhengHei on Windows)."
+  },
   "options_fontFaceAndPriority": {
     "message": "Font Face and Priority"
   },

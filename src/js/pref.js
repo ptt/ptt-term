@@ -3,7 +3,12 @@ import {
   parseTrustedDomains,
   mergeTrustedDomainsWithNewDefaults,
 } from "../plugins/media_previewer/image_preview_util.js";
-import { migrateLegacyFontFace } from "./font_util.js";
+import {
+  extractFontSlotsFromFontFace,
+  migrateLegacyFontFace,
+  resolveFontStacks,
+  SYMBOL_FONT_OPTIONS,
+} from "./font_util.js";
 
 export const DEFAULT_PREFS = {
   enableMediaPreviewer: true,
@@ -71,11 +76,26 @@ export const DEFAULT_PREFS = {
   cursorStyle: 'blink',
   fontFitWindowWidth: false,
   fontFace: "'Sarasa TWBBS','Microsoft JhengHei','PingFang TC','Noto Sans Mono CJK TC','Noto Sans CJK TC',MingLiu,monospace",
+  fontCjk: "",
+  fontAscii: "Sarasa TWBBS",
+  fontSymbol: "Sarasa TWBBS",
+  fontWeight: 400,
   fontSize: 24,
   fontSizePortrait: 16,
   termSize: { cols: 80, rows: 24 },
   termSizeMode: "fixed-term-size",
   termMargin: 0,
+};
+
+export const FONT_WEIGHT_OPTIONS = [200, 300, 400, 600];
+
+export const normalizeFontWeight = (value) => {
+  const n = Number(value);
+  return FONT_WEIGHT_OPTIONS.includes(n) ? n : DEFAULT_PREFS.fontWeight;
+};
+
+export const normalizeFontSymbol = (value) => {
+  return SYMBOL_FONT_OPTIONS.includes(value) ? value : DEFAULT_PREFS.fontSymbol;
 };
 
 export const PREF_STORAGE_KEY = "pttchrome.pref.v1";
@@ -333,6 +353,7 @@ export const getDefaultPrefs = () => {
       3,
       parseInt(customDefaults.liveUpdateInterval, 10) || DEFAULT_PREFS.liveUpdateInterval
     ),
+    fontWeight: normalizeFontWeight(customDefaults.fontWeight),
   };
 };
 
@@ -410,6 +431,25 @@ export const readValuesWithDefault = () => {
     }
     if (saved && typeof saved.minimumContrast === 'number') {
       prefs.minimumContrast = Math.max(0, Math.min(100, Math.round(saved.minimumContrast)));
+    }
+    prefs.fontWeight = normalizeFontWeight(prefs.fontWeight);
+    const hasExplicitSlots =
+      saved &&
+      (saved.fontCjk !== undefined ||
+        saved.fontAscii !== undefined ||
+        saved.fontSymbol !== undefined);
+    if (hasExplicitSlots) {
+      prefs.fontCjk = typeof prefs.fontCjk === 'string' ? prefs.fontCjk.trim() : '';
+      prefs.fontAscii = typeof prefs.fontAscii === 'string' ? prefs.fontAscii.trim() : '';
+      prefs.fontSymbol = normalizeFontSymbol(prefs.fontSymbol);
+      prefs.fontFace = resolveFontStacks(prefs).fontFace;
+    } else if (saved && typeof saved.fontFace === 'string' && saved.fontFace.trim()) {
+      const extracted = extractFontSlotsFromFontFace(prefs.fontFace);
+      prefs.fontCjk = extracted.fontCjk;
+      prefs.fontAscii = extracted.fontAscii;
+      prefs.fontSymbol = extracted.fontSymbol;
+    } else {
+      prefs.fontSymbol = normalizeFontSymbol(prefs.fontSymbol);
     }
     if (isStandaloneMode()) {
       prefs.enablePwaPrompt = false;

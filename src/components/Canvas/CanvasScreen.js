@@ -105,6 +105,10 @@ export class CanvasScreen extends React.Component {
       this.props.highlightBG !== prevProps.highlightBG ||
       this.props.smoothAnsiArt !== prevProps.smoothAnsiArt ||
       this.props.fontFace !== prevProps.fontFace ||
+      this.props.fontAscii !== prevProps.fontAscii ||
+      this.props.fontCjk !== prevProps.fontCjk ||
+      this.props.fontSymbol !== prevProps.fontSymbol ||
+      this.props.fontWeight !== prevProps.fontWeight ||
       this.props.chw !== prevProps.chw ||
       this.props.chh !== prevProps.chh ||
       this.props.scaleX !== prevProps.scaleX ||
@@ -519,6 +523,10 @@ export class CanvasScreen extends React.Component {
       highlightBG: this.props.highlightBG,
       smoothAnsiArt: this.props.smoothAnsiArt,
       fontFace: this.props.fontFace,
+      fontAscii: this.props.fontAscii,
+      fontCjk: this.props.fontCjk,
+      fontSymbol: this.props.fontSymbol,
+      fontWeight: this.props.fontWeight,
       onRenderFrame: this.props.onRenderFrame,
       selStart: this.state.selStart,
       selEnd: this.state.selEnd,

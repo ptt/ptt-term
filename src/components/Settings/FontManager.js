@@ -1,184 +1,139 @@
 import React from "react";
 import cx from "classnames";
 import { _ } from "../../js/i18n";
-import { DEFAULT_PREFS } from "../../js/pref";
 import {
-  parseFontList,
-  serializeFontList,
-  PRESET_FONTS,
-  isBbsSymbolFont,
-  isFontAvailable,
+  DEFAULT_PREFS,
+  FONT_WEIGHT_OPTIONS,
+  normalizeFontSymbol,
+  normalizeFontWeight,
+} from "../../js/pref";
+import {
+  PRESET_CJK_FONTS,
+  PRESET_ASCII_FONTS,
+  SYMBOL_FONT_OPTIONS,
+  classifyLocalFonts,
   filterAvailableFonts,
+  getAsciiLetterSpacingEm,
+  getAutoCjkFontName,
+  hasCjkGlyphs,
+  isFontAvailable,
+  resolveFontStacks,
 } from "../../js/font_util";
 import "./FontManager.css";
-
-const TrashIcon = () => (
-  <svg
-    width="12"
-    height="12"
-    viewBox="0 0 16 16"
-    fill="currentColor"
-    aria-hidden="true"
-    style={{ display: "block" }}
-  >
-    <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z" />
-    <path
-      fillRule="evenodd"
-      d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"
-    />
-  </svg>
-);
 
 export class FontManager extends React.Component {
   customInputRef = React.createRef();
 
   state = {
-    selectedFont: "",
-    isCustomInput: false,
+    customTarget: null, // "fontCjk" | "fontAscii" | null
     customFontName: "",
-    deviceFonts: [],
+    deviceCjkFonts: [],
+    deviceAsciiFonts: [],
+    deviceTotalCount: 0,
     isQuerying: false,
     hasQueried: false,
     queryError: null,
-    draggingIndex: null,
-    dragOverIndex: null,
   };
 
-  componentDidMount() {
-    this.pruneUnavailableFonts();
+  getSlotValues() {
+    return {
+      fontCjk:
+        typeof this.props.fontCjk === "string"
+          ? this.props.fontCjk.trim()
+          : DEFAULT_PREFS.fontCjk,
+      fontAscii:
+        typeof this.props.fontAscii === "string"
+          ? this.props.fontAscii.trim()
+          : DEFAULT_PREFS.fontAscii,
+      fontSymbol: normalizeFontSymbol(this.props.fontSymbol),
+      fontWeight: normalizeFontWeight(this.props.fontWeight),
+    };
   }
 
-  componentDidUpdate(prevProps) {
-    if (prevProps.value !== this.props.value) {
-      this.pruneUnavailableFonts();
+  emitSlotsChange(patch) {
+    const current = this.getSlotValues();
+    const next = {
+      fontCjk:
+        patch.fontCjk !== undefined ? patch.fontCjk.trim() : current.fontCjk,
+      fontAscii:
+        patch.fontAscii !== undefined
+          ? patch.fontAscii.trim()
+          : current.fontAscii,
+      fontSymbol:
+        patch.fontSymbol !== undefined
+          ? normalizeFontSymbol(patch.fontSymbol)
+          : current.fontSymbol,
+    };
+    const stacks = resolveFontStacks(next);
+    if (this.props.onSlotsChange) {
+      this.props.onSlotsChange({ ...next, fontFace: stacks.fontFace });
+    } else if (this.props.onChange) {
+      this.props.onChange(stacks.fontFace);
     }
   }
 
-  pruneUnavailableFonts() {
-    const raw = parseFontList(this.props.value);
-    const available = filterAvailableFonts(raw);
-    if (available.length !== raw.length) {
-      this.updateFontList(available);
-    }
-  }
-
-  getFontList() {
-    return filterAvailableFonts(parseFontList(this.props.value));
-  }
-
-  updateFontList(newList) {
-    if (this.props.onChange) {
-      this.props.onChange(serializeFontList(newList));
-    }
-  }
-
-  handleAdd = (fontName) => {
-    const rawTarget = (
-      fontName ||
-      (this.state.isCustomInput
-        ? this.state.customFontName
-        : this.state.selectedFont) ||
-      ""
-    ).trim();
-    if (!rawTarget) return;
-    const parsed = parseFontList(rawTarget);
-    const targets = parsed.length > 0 ? parsed : [rawTarget];
-
-    if (this.state.isCustomInput) {
-      for (const target of targets) {
-        if (!isFontAvailable(target)) {
-          this.setState({
-            queryError: _("options_fontList_notFound", [target]),
-          });
-          return;
+  handleSlotSelectChange = (slotKey) => (e) => {
+    const val = e.target.value;
+    if (val === "__custom__") {
+      this.setState(
+        {
+          customTarget: slotKey,
+          customFontName: "",
+          queryError: null,
+        },
+        () => {
+          if (this.customInputRef.current) {
+            this.customInputRef.current.focus();
+          }
         }
-      }
+      );
+      return;
     }
+    this.setState({ queryError: null });
+    this.emitSlotsChange({ [slotKey]: val });
+  };
 
-    const uniqueTargets = [];
-    for (const target of targets) {
-      if (
-        !uniqueTargets.some((f) => f.toLowerCase() === target.toLowerCase())
-      ) {
-        uniqueTargets.push(target);
-      }
+  handleApplyCustom = () => {
+    const { customTarget, customFontName } = this.state;
+    const target = (customFontName || "").trim().replace(/^['"]|['"]$/g, "");
+    if (!customTarget || !target) return;
+    if (!isFontAvailable(target)) {
+      this.setState({
+        queryError: _("options_fontList_notFound", [target]),
+      });
+      return;
     }
-
-    const current = this.getFontList();
-    const remaining = current.filter(
-      (f) => !uniqueTargets.some((t) => t.toLowerCase() === f.toLowerCase())
-    );
-    const next = [...uniqueTargets, ...remaining];
-    if (
-      next.length !== current.length ||
-      next.some((f, idx) => f !== current[idx])
-    ) {
-      this.updateFontList(next);
+    if (customTarget === "fontCjk" && !hasCjkGlyphs(target)) {
+      this.setState({
+        queryError: _("options_fontCjk_noCjkGlyphs", [target]),
+      });
+      return;
     }
+    this.emitSlotsChange({ [customTarget]: target });
     this.setState({
-      selectedFont: "",
+      customTarget: null,
       customFontName: "",
-      isCustomInput: false,
       queryError: null,
     });
   };
 
-  handleRemove = (index) => {
-    const current = this.getFontList();
-    current.splice(index, 1);
-    this.updateFontList(current);
+  handleCancelCustom = () => {
+    this.setState({
+      customTarget: null,
+      customFontName: "",
+      queryError: null,
+    });
   };
 
-  handleMoveUp = (index) => {
-    if (index <= 0) return;
-    const current = this.getFontList();
-    const temp = current[index - 1];
-    current[index - 1] = current[index];
-    current[index] = temp;
-    this.updateFontList(current);
-  };
-
-  handleMoveDown = (index) => {
-    const current = this.getFontList();
-    if (index >= current.length - 1) return;
-    const temp = current[index + 1];
-    current[index + 1] = current[index];
-    current[index] = temp;
-    this.updateFontList(current);
-  };
-
-  handleDragStart = (e, index) => {
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain", String(index));
-    this.setState({ draggingIndex: index });
-  };
-
-  handleDragOver = (e, index) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-    if (this.state.dragOverIndex !== index) {
-      this.setState({ dragOverIndex: index });
+  handleCustomKeyDown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      this.handleApplyCustom();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      this.handleCancelCustom();
     }
-  };
-
-  handleDragLeave = () => {
-    this.setState({ dragOverIndex: null });
-  };
-
-  handleDrop = (e, targetIndex) => {
-    e.preventDefault();
-    const { draggingIndex } = this.state;
-    if (draggingIndex !== null && draggingIndex !== targetIndex) {
-      const current = this.getFontList();
-      const [item] = current.splice(draggingIndex, 1);
-      current.splice(targetIndex, 0, item);
-      this.updateFontList(current);
-    }
-    this.setState({ draggingIndex: null, dragOverIndex: null });
-  };
-
-  handleDragEnd = () => {
-    this.setState({ draggingIndex: null, dragOverIndex: null });
   };
 
   handleQueryLocalFonts = async () => {
@@ -188,11 +143,12 @@ export class FontManager extends React.Component {
     this.setState({ isQuerying: true, queryError: null });
     try {
       const fonts = await window.queryLocalFonts();
-      const families = Array.from(new Set(fonts.map((f) => f.family)))
-        .filter(Boolean)
-        .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+      const { cjkFonts, asciiFonts, totalCount } =
+        await classifyLocalFonts(fonts);
       this.setState({
-        deviceFonts: families,
+        deviceCjkFonts: cjkFonts,
+        deviceAsciiFonts: asciiFonts,
+        deviceTotalCount: totalCount,
         hasQueried: true,
         isQuerying: false,
       });
@@ -206,178 +162,292 @@ export class FontManager extends React.Component {
   };
 
   handleRestoreDefault = () => {
-    if (this.props.onChange) {
-      const availableDefaults = filterAvailableFonts(
-        parseFontList(DEFAULT_PREFS.fontFace)
-      );
-      this.props.onChange(serializeFontList(availableDefaults));
-    }
-  };
-
-  handleSelectChange = (e) => {
-    const val = e.target.value;
-    if (val === "__custom__") {
-      this.setState(
-        {
-          isCustomInput: true,
-          selectedFont: "",
-          customFontName: "",
-          queryError: null,
-        },
-        () => {
-          if (this.customInputRef.current) {
-            this.customInputRef.current.focus();
-          }
-        }
-      );
-    } else {
-      this.setState({ selectedFont: val, queryError: null });
-    }
-  };
-
-  handleCustomInputChange = (e) => {
-    this.setState({ customFontName: e.target.value, queryError: null });
-  };
-
-  handleCancelCustomInput = () => {
     this.setState({
-      isCustomInput: false,
+      customTarget: null,
       customFontName: "",
       queryError: null,
     });
-  };
-
-  handleCustomInputKeyDown = (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      this.handleAdd();
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      this.handleCancelCustomInput();
+    this.emitSlotsChange({
+      fontCjk: DEFAULT_PREFS.fontCjk,
+      fontAscii: DEFAULT_PREFS.fontAscii,
+      fontSymbol: DEFAULT_PREFS.fontSymbol,
+    });
+    if (this.props.onWeightChange) {
+      this.props.onWeightChange(DEFAULT_PREFS.fontWeight);
     }
   };
 
-  handleSelectKeyDown = (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      this.handleAdd();
-    }
-  };
+  renderFontSelect({
+    slotKey,
+    id,
+    label,
+    value,
+    defaultOptionLabel,
+    extraTopOptions = [],
+    presetFonts,
+    deviceFonts = [],
+    canQueryLocalFonts,
+  }) {
+    const { customTarget, customFontName } = this.state;
+    const isCustom = customTarget === slotKey;
+    const availPresets = filterAvailableFonts(presetFonts).filter(
+      (f) => !extraTopOptions.some((o) => o.value === f)
+    );
+    const presetSet = new Set(availPresets.map((f) => f.toLowerCase()));
+    const extraDeviceFonts = deviceFonts.filter(
+      (f) =>
+        !presetSet.has(f.toLowerCase()) &&
+        !extraTopOptions.some((o) => o.value.toLowerCase() === f.toLowerCase())
+    );
+    const knownValues = new Set([
+      "",
+      ...extraTopOptions.map((o) => o.value),
+      ...availPresets,
+      ...extraDeviceFonts,
+    ]);
+    const hasCustomSavedValue = Boolean(value) && !knownValues.has(value);
+
+    return (
+      <div className="FontManager__Field">
+        <label className="control-label FontManager__Label" htmlFor={id}>
+          {label}
+        </label>
+        {isCustom ? (
+          <div className="FontManager__AddBox">
+            <input
+              id={id}
+              ref={this.customInputRef}
+              type="text"
+              aria-label={_("options_fontList_customPlaceholder")}
+              className="form-control FontManager__AddBox__Input"
+              value={customFontName}
+              onChange={(e) =>
+                this.setState({
+                  customFontName: e.target.value,
+                  queryError: null,
+                })
+              }
+              onKeyDown={this.handleCustomKeyDown}
+              placeholder={_("options_fontList_customPlaceholder")}
+            />
+            <button
+              type="button"
+              className="btn btn-primary btn-sm FontManager__AddBox__Button"
+              disabled={!customFontName.trim()}
+              onClick={this.handleApplyCustom}
+            >
+              {_("options_fontList_add")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-default btn-sm FontManager__AddBox__Button"
+              onClick={this.handleCancelCustom}
+            >
+              {_("options_fontList_backToSelect")}
+            </button>
+          </div>
+        ) : (
+          <select
+            id={id}
+            aria-label={label}
+            className="form-control FontManager__Select"
+            value={value}
+            onChange={this.handleSlotSelectChange(slotKey)}
+          >
+            {extraTopOptions.map((opt) => (
+              <option key={`top-${opt.value}`} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+            <option value="">{defaultOptionLabel}</option>
+            {hasCustomSavedValue && <option value={value}>{value}</option>}
+            {!canQueryLocalFonts && (
+              <option value="__custom__">
+                {_("options_fontList_customOption")}
+              </option>
+            )}
+            <optgroup label={_("options_fontList_presetGroup")}>
+              {availPresets.map((f) => (
+                <option key={`preset-${f}`} value={f}>
+                  {f}
+                </option>
+              ))}
+            </optgroup>
+            {extraDeviceFonts.length > 0 && (
+              <optgroup
+                label={`${_("options_fontList_deviceGroup")} (${extraDeviceFonts.length})`}
+              >
+                {extraDeviceFonts.map((f) => (
+                  <option key={`device-${f}`} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        )}
+      </div>
+    );
+  }
 
   render() {
     const {
-      selectedFont,
-      isCustomInput,
-      customFontName,
-      deviceFonts,
+      deviceCjkFonts,
+      deviceAsciiFonts,
+      deviceTotalCount,
       isQuerying,
       hasQueried,
       queryError,
-      draggingIndex,
-      dragOverIndex,
     } = this.state;
-
-    const fontList = this.getFontList();
+    const { fontCjk, fontAscii, fontSymbol, fontWeight } = this.getSlotValues();
     const canQueryLocalFonts =
       typeof window !== "undefined" && "queryLocalFonts" in window;
 
+    const stacks = resolveFontStacks({ fontCjk, fontAscii, fontSymbol });
+    const asciiLsEm = getAsciiLetterSpacingEm(stacks.asciiFont);
+    const asciiLs = asciiLsEm ? `${asciiLsEm}em` : "0px";
+
+    const cjkStyle = { fontFamily: stacks.cjkFont };
+    const asciiStyle = {
+      fontFamily: stacks.asciiFont,
+      letterSpacing: asciiLs,
+    };
+    const symStyle = { fontFamily: stacks.symbolFont };
+
+    const autoCjkName = getAutoCjkFontName();
+    const autoCjkLabel = autoCjkName
+      ? _("options_fontCjk_autoNamed", [autoCjkName])
+      : _("options_fontCjk_auto");
+
     return (
       <div className="FontManager">
-        <div className="FontManager__Toolbar">
-          <span className="FontManager__Toolbar__Title">
-            {_("options_fontList_title")}
-          </span>
+        <div
+          className="FontManager__PreviewBox"
+          style={{ fontWeight }}
+          aria-label={_("options_fontPreview")}
+        >
+          <div className="FontManager__PreviewRow">
+            <span style={symStyle}>★</span>
+            <span style={asciiStyle}>[</span>
+            <span style={cjkStyle}>討論</span>
+            <span style={asciiStyle}>] </span>
+            <span style={cjkStyle}>字型預覽</span>
+            <span style={asciiStyle}> Agjpqy 0123</span>
+          </div>
+          <div className="FontManager__PreviewRow FontManager__PreviewRow--highlight">
+            <span style={symStyle}>┌─</span>
+            <span style={cjkStyle}>中英混排</span>
+            <span style={asciiStyle}> (g/y/[]) </span>
+            <span style={symStyle}>★─┐</span>
+          </div>
         </div>
 
-        <div className="FontManager__List">
-          {fontList.length === 0 ? (
-            <div className="FontManager__Empty">
-              {_("options_fontList_empty")}
-            </div>
-          ) : (
-            fontList.map((font, idx) => {
-              const isDragging = draggingIndex === idx;
-              const isDragOver = dragOverIndex === idx;
+        {this.renderFontSelect({
+          slotKey: "fontCjk",
+          id: "fontCjkInput",
+          label: _("options_fontCjk"),
+          value: fontCjk,
+          defaultOptionLabel: autoCjkLabel,
+          presetFonts: PRESET_CJK_FONTS,
+          deviceFonts: deviceCjkFonts,
+          canQueryLocalFonts,
+        })}
+
+        {this.renderFontSelect({
+          slotKey: "fontAscii",
+          id: "fontAsciiInput",
+          label: _("options_fontAscii"),
+          value: fontAscii,
+          defaultOptionLabel: _("options_fontAscii_followCjk"),
+          extraTopOptions: [
+            {
+              value: "Sarasa TWBBS",
+              label: _("options_fontAscii_sarasaTwbbs"),
+            },
+          ],
+          presetFonts: PRESET_ASCII_FONTS,
+          deviceFonts: deviceAsciiFonts,
+          canQueryLocalFonts,
+        })}
+
+        <div className="FontManager__Field">
+          <label
+            className="control-label FontManager__Label"
+            id="fontSymbolLabel"
+          >
+            {_("options_fontSymbol")}
+          </label>
+          <div
+            className="PrefModal__Segmented"
+            role="radiogroup"
+            aria-labelledby="fontSymbolLabel"
+          >
+            {SYMBOL_FONT_OPTIONS.map((opt) => {
+              const isActive = fontSymbol === opt;
+              const optLabel =
+                opt === "none" ? _("options_fontSymbol_none") : opt;
               return (
-                <div
-                  key={`${font}-${idx}`}
-                  className={cx("FontManager__Item", {
-                    "FontManager__Item--dragging": isDragging,
-                    "FontManager__Item--dragover": isDragOver,
+                <button
+                  key={opt}
+                  type="button"
+                  role="radio"
+                  aria-checked={isActive}
+                  className={cx("PrefModal__SegmentedBtn", {
+                    "PrefModal__SegmentedBtn--active": isActive,
                   })}
-                  draggable
-                  onDragStart={(e) => this.handleDragStart(e, idx)}
-                  onDragOver={(e) => this.handleDragOver(e, idx)}
-                  onDragLeave={this.handleDragLeave}
-                  onDrop={(e) => this.handleDrop(e, idx)}
-                  onDragEnd={this.handleDragEnd}
+                  onClick={() => this.emitSlotsChange({ fontSymbol: opt })}
                 >
-                  <span
-                    className="FontManager__Item__Handle"
-                    title={_("options_fontList_title")}
-                  >
-                    ⋮⋮
-                  </span>
-                  <div className="FontManager__Item__Info">
-                    <span className="FontManager__Item__Name">{font}</span>
-                    <div
-                      className="FontManager__Item__Preview"
-                      style={{
-                        fontFamily: isBbsSymbolFont(font)
-                          ? `'${font}', sans-serif`
-                          : `'${font}', monospace`,
-                      }}
-                    >
-                      {_(
-                        isBbsSymbolFont(font)
-                          ? "options_fontList_previewBbsSymbol"
-                          : "options_fontList_preview"
-                      )
-                        .split("\n")
-                        .map((line, lineIdx) => (
-                          <div
-                            key={lineIdx}
-                            className="FontManager__Item__PreviewLine"
-                          >
-                            {line}
-                          </div>
-                        ))}
-                    </div>
-                  </div>
-                  <div className="FontManager__Item__Controls">
-                    <button
-                      type="button"
-                      className="btn btn-default btn-xs"
-                      disabled={idx === 0}
-                      onClick={() => this.handleMoveUp(idx)}
-                      title={_("options_fontList_moveUp")}
-                    >
-                      ▲
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-default btn-xs"
-                      disabled={idx === fontList.length - 1}
-                      onClick={() => this.handleMoveDown(idx)}
-                      title={_("options_fontList_moveDown")}
-                    >
-                      ▼
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-xs"
-                      onClick={() => this.handleRemove(idx)}
-                      title={_("options_fontList_remove")}
-                    >
-                      <TrashIcon />
-                    </button>
-                  </div>
-                </div>
+                  {optLabel}
+                </button>
               );
-            })
-          )}
+            })}
+          </div>
         </div>
+
+        {this.props.onWeightChange && (
+          <div className="FontManager__Field" id="fontWeight">
+            <label
+              className="control-label FontManager__Label"
+              id="fontWeightLabel"
+            >
+              {_("options_fontWeight")}
+            </label>
+            <div
+              className="PrefModal__Segmented"
+              role="radiogroup"
+              aria-labelledby="fontWeightLabel"
+            >
+              {FONT_WEIGHT_OPTIONS.map((w) => {
+                const isActive = fontWeight === w;
+                return (
+                  <button
+                    key={w}
+                    type="button"
+                    role="radio"
+                    aria-checked={isActive}
+                    className={cx("PrefModal__SegmentedBtn", {
+                      "PrefModal__SegmentedBtn--active": isActive,
+                    })}
+                    onClick={() => this.props.onWeightChange(w)}
+                  >
+                    {_(`options_fontWeight_${w}`)}
+                  </button>
+                );
+              })}
+            </div>
+            <span
+              className="help-block"
+              style={{
+                fontSize: "12px",
+                opacity: 0.7,
+                marginTop: "4px",
+                display: "block",
+              }}
+            >
+              {_("options_fontWeight_desc")}
+            </span>
+          </div>
+        )}
 
         <div className="FontManager__Actions">
           {canQueryLocalFonts && (
@@ -388,14 +458,14 @@ export class FontManager extends React.Component {
               disabled={isQuerying}
               title={
                 hasQueried
-                  ? `${_("options_fontList_queried")} (${deviceFonts.length})`
+                  ? `${_("options_fontList_queried")} (${deviceTotalCount})`
                   : _("options_fontList_queryDevice")
               }
             >
               {isQuerying
                 ? _("options_fontList_querying")
                 : hasQueried
-                  ? `✓ ${_("options_fontList_queried")} (${deviceFonts.length})`
+                  ? `✓ ${_("options_fontList_queried")} (${deviceTotalCount})`
                   : _("options_fontList_queryDevice")}
             </button>
           )}
@@ -407,86 +477,6 @@ export class FontManager extends React.Component {
           >
             {_("options_fontList_restoreDefault")}
           </button>
-        </div>
-
-        <div className="FontManager__AddBox">
-          {isCustomInput ? (
-            <>
-              <input
-                id="fontFaceInput"
-                ref={this.customInputRef}
-                type="text"
-                aria-label={_("options_fontList_customPlaceholder")}
-                className="form-control FontManager__AddBox__Input"
-                value={customFontName}
-                onChange={this.handleCustomInputChange}
-                onKeyDown={this.handleCustomInputKeyDown}
-                placeholder={_("options_fontList_customPlaceholder")}
-              />
-              <button
-                type="button"
-                className="btn btn-primary btn-sm FontManager__AddBox__Button"
-                disabled={!customFontName.trim()}
-                onClick={() => this.handleAdd()}
-              >
-                {_("options_fontList_add")}
-              </button>
-              <button
-                type="button"
-                className="btn btn-default btn-sm FontManager__AddBox__Button"
-                onClick={this.handleCancelCustomInput}
-              >
-                {_("options_fontList_backToSelect")}
-              </button>
-            </>
-          ) : (
-            <>
-              <select
-                id="fontFaceInput"
-                aria-label={_("options_fontList_selectThenAdd")}
-                className="form-control FontManager__AddBox__Select"
-                value={selectedFont}
-                onChange={this.handleSelectChange}
-                onKeyDown={this.handleSelectKeyDown}
-              >
-                <option value="" disabled>
-                  {_("options_fontList_selectThenAdd")}
-                </option>
-                {!canQueryLocalFonts && (
-                  <option value="__custom__">
-                    {_("options_fontList_customOption")}
-                  </option>
-                )}
-                <optgroup label={_("options_fontList_presetGroup")}>
-                  {filterAvailableFonts(PRESET_FONTS).map((f) => (
-                    <option key={`preset-${f}`} value={f}>
-                      {f}
-                    </option>
-                  ))}
-                </optgroup>
-                {deviceFonts.length > 0 && (
-                  <optgroup
-                    label={`${_("options_fontList_deviceGroup")} (${deviceFonts.length})`}
-                  >
-                    {deviceFonts.map((f) => (
-                      <option key={`device-${f}`} value={f}>
-                        {f}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
-
-              <button
-                type="button"
-                className="btn btn-primary btn-sm FontManager__AddBox__Button"
-                disabled={!selectedFont}
-                onClick={() => this.handleAdd()}
-              >
-                {_("options_fontList_add")}
-              </button>
-            </>
-          )}
         </div>
 
         {queryError && (

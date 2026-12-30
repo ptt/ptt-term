@@ -499,6 +499,49 @@ test('CanvasRenderer snaps text draw coordinates and glyph em-box top to exact i
       `Glyph em-box top (${glyphTop}) must land on an exact integer device pixel`
     );
   }
+
+  // Non-default fontWeight (300 / 500) is prefixed onto ctx.font; 400 omits it
+  textCalls.length = 0;
+  renderer.drawContent(mockCtx, 3, 2, 12, 29, 36, 58, 1, true, null, {
+    lines: [row0, row1],
+    fontSize: 24,
+    fontFace: "'Heiti TC', monospace",
+    fontWeight: 300,
+    effScaleX: 1,
+    effScaleY: 1,
+  });
+  assert.equal(textCalls.length, 4);
+  for (const call of textCalls) {
+    assert.equal(call.font, "300 24px 'Heiti TC', monospace");
+  }
+
+  // Separate CJK / ASCII / BBS Symbol fonts route each character to its role font
+  const rowMix = [
+    new MockChar('中', 7, 0),
+    new MockChar('', 7, 0),
+    new MockChar('★', 7, 0),
+    new MockChar('', 7, 0),
+    new MockChar('g', 7, 0),
+  ];
+  rowMix[0].isDBCSLead = true;
+  rowMix[1].isDBCSTrail = true;
+  rowMix[2].isDBCSLead = true;
+  rowMix[3].isDBCSTrail = true;
+  textCalls.length = 0;
+  renderer.drawContent(mockCtx, 5, 1, 12, 24, 60, 24, 1, true, null, {
+    lines: [rowMix],
+    fontSize: 24,
+    fontCjk: "'Heiti TC', monospace",
+    fontAscii: "Menlo, monospace",
+    fontSymbol: "'Sarasa TWBBS', monospace",
+    fontWeight: 300,
+    effScaleX: 1,
+    effScaleY: 1,
+  });
+  const byText = Object.fromEntries(textCalls.map((c) => [c.text, c.font]));
+  assert.equal(byText['中'], "300 24px 'Heiti TC', monospace");
+  assert.equal(byText['★'], "300 24px 'Sarasa TWBBS', monospace");
+  assert.equal(byText['g'], "300 24px Menlo, monospace");
 });
 
 test('Multi-column DBCS fractional block ramps resolve boundary coordinates across all covered columns (hoody WANTED W and A)', () => {

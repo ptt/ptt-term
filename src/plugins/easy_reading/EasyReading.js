@@ -192,6 +192,10 @@ export class EasyReading extends PluginBase {
     if (this._overlay && this.view) {
       this.onFontUpdate({
         fontFace: this.view.fontFace,
+        fontCjkStack: this.view.fontCjkStack,
+        fontAsciiStack: this.view.fontAsciiStack,
+        fontSymbolStack: this.view.fontSymbolStack,
+        fontWeight: this.view.fontWeight,
         fontSize: this.view.mainDisplay?.style?.fontSize,
         lineHeight: this.view.mainDisplay?.style?.lineHeight,
         asciiLetterSpacing: this.view.asciiLetterSpacing,
@@ -420,6 +424,10 @@ export class EasyReading extends PluginBase {
 
     this.onFontUpdate({
       fontFace: this.view?.fontFace,
+      fontCjkStack: this.view?.fontCjkStack,
+      fontAsciiStack: this.view?.fontAsciiStack,
+      fontSymbolStack: this.view?.fontSymbolStack,
+      fontWeight: this.view?.fontWeight,
       fontSize: this.view?.mainDisplay?.style?.fontSize,
       lineHeight: this.view?.mainDisplay?.style?.lineHeight,
       asciiLetterSpacing: this.view?.asciiLetterSpacing,
@@ -482,6 +490,10 @@ export class EasyReading extends PluginBase {
     if (this.overlay && this.view) {
       this.onFontUpdate({
         fontFace: this.view.fontFace,
+        fontCjkStack: this.view.fontCjkStack,
+        fontAsciiStack: this.view.fontAsciiStack,
+        fontSymbolStack: this.view.fontSymbolStack,
+        fontWeight: this.view.fontWeight,
         fontSize: this.view.mainDisplay?.style?.fontSize,
         lineHeight: this.view.mainDisplay?.style?.lineHeight,
         asciiLetterSpacing: this.view.asciiLetterSpacing,
@@ -1766,11 +1778,35 @@ export class EasyReading extends PluginBase {
     return false;
   }
 
-  onFontUpdate({ fontFace, fontSize, lineHeight, asciiLetterSpacing } = {}) {
+  onFontUpdate({
+    fontFace,
+    fontCjkStack,
+    fontAsciiStack,
+    fontSymbolStack,
+    fontWeight,
+    fontSize,
+    lineHeight,
+    asciiLetterSpacing,
+  } = {}) {
     if (this.overlay) {
       if (fontFace) {
         this.overlay.style.setProperty('--font-face', fontFace);
         this.overlay.style.setProperty('font-family', fontFace, 'important');
+      }
+      if (fontCjkStack) {
+        this.overlay.style.setProperty('--font-cjk', fontCjkStack);
+        this.overlay.style.setProperty('font-family', fontCjkStack, 'important');
+      }
+      if (fontAsciiStack) {
+        this.overlay.style.setProperty('--font-ascii', fontAsciiStack);
+      }
+      if (fontSymbolStack) {
+        this.overlay.style.setProperty('--font-symbol', fontSymbolStack);
+      }
+      if (fontWeight) {
+        const weightStr = String(fontWeight);
+        this.overlay.style.setProperty('--font-weight', weightStr);
+        this.overlay.style.setProperty('font-weight', weightStr);
       }
       const effectiveFontFace = fontFace || this.view?.fontFace;
       let ls = asciiLetterSpacing ?? this.view?.asciiLetterSpacing;

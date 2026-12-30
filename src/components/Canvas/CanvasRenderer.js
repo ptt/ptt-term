@@ -13,6 +13,7 @@ import {
   hasAnsiArt,
 } from "./SmoothAnsiArt.js";
 import { CanvasSelection } from "./CanvasSelection.js";
+import { isBbsSymbolChar } from "../../js/font_util.js";
 
 // URL underline color matches DOM mode's URL underline (#ff6600)
 const URL_UNDERLINE_COLOR = "#ff6600";
@@ -117,8 +118,15 @@ export class CanvasRenderer {
     return item;
   }
 
-  getCharMetrics(ctx, text, isDBCS, targetWidthDev) {
-    const key = isDBCS ? text + "\x01" : text;
+  getCharMetrics(ctx, text, isDBCS, targetWidthDev, fontRole = 1) {
+    const key =
+      fontRole === 0
+        ? text
+        : fontRole === 2
+          ? text + "\x02"
+          : isDBCS
+            ? text + "\x01"
+            : text;
     let cached = this.metricsCache.get(key);
     if (cached !== undefined) return cached;
 
@@ -261,13 +269,22 @@ export class CanvasRenderer {
     const targetHeight = rowY(rows);
 
     const fontFace = options.fontFace || "MingLiu, monospace";
+    const fontAscii = options.fontAscii || fontFace;
+    const fontCjk = options.fontCjk || fontFace;
+    const fontSymbol = options.fontSymbol || fontFace;
+    const fontWeight = options.fontWeight || 400;
+    const weightPrefix = fontWeight !== 400 ? `${fontWeight} ` : "";
     const rawFontSize = options.fontSize || (chw ? chw * 2 : chh);
     const devFontSize =
       chh * effScaleY >= 4
         ? Math.max(2, Math.round((rawFontSize * effScaleY) / 2) * 2)
         : rawFontSize * effScaleY;
-    const fontString = `${devFontSize}px ${fontFace}`;
-    const fontKey = `${devFontSize}px ${fontFace}:${chw * effScaleX}`;
+    const fontString = `${weightPrefix}${devFontSize}px ${fontCjk}`;
+    const fontStringAscii = `${weightPrefix}${devFontSize}px ${fontAscii}`;
+    const fontStringSymbol = `${weightPrefix}${devFontSize}px ${fontSymbol}`;
+    const hasMultiFont =
+      fontStringAscii !== fontString || fontStringSymbol !== fontString;
+    const fontKey = `${fontWeight}:${devFontSize}px ${fontAscii}|${fontCjk}|${fontSymbol}:${chw * effScaleX}`;
 
     if (this.lastFontKey !== fontKey) {
       this.metricsCache.clear();
@@ -855,8 +872,9 @@ export class CanvasRenderer {
     }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (ctx.font !== fontString) {
-      ctx.font = fontString;
+    let activeFont = fontString;
+    if (ctx.font !== activeFont) {
+      ctx.font = activeFont;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
     }
@@ -884,6 +902,22 @@ export class CanvasRenderer {
             ctx.fillStyle = currentFill;
           }
         }
+        let fontRole = item.isDBCS ? 1 : 0;
+        if (hasMultiFont) {
+          if (item.isDBCS && isBbsSymbolChar(item.text)) {
+            fontRole = 2;
+          }
+          const desiredFont =
+            fontRole === 0
+              ? fontStringAscii
+              : fontRole === 2
+                ? fontStringSymbol
+                : fontString;
+          if (desiredFont !== activeFont) {
+            ctx.font = desiredFont;
+            activeFont = desiredFont;
+          }
+        }
         if (item.clip) {
           ctx.save();
           ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -896,7 +930,8 @@ export class CanvasRenderer {
           ctx,
           item.text,
           item.isDBCS,
-          targetW
+          targetW,
+          fontRole
         );
         const renderedW = textWidth * scale;
         const xLeft =

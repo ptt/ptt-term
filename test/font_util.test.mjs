@@ -6,12 +6,27 @@ import {
   parseFontList,
   serializeFontList,
   PRESET_FONTS,
+  PRESET_CJK_FONTS,
+  PRESET_ASCII_FONTS,
+  SYMBOL_FONT_OPTIONS,
   isBbsSymbolFont,
+  isBbsSymbolCodePoint,
+  isBbsSymbolChar,
+  resolveFontStacks,
+  extractFontSlotsFromFontFace,
   migrateLegacyFontFace,
   isFontAvailable,
   filterAvailableFonts,
+  hasCjkGlyphs,
+  hasAsciiGlyphs,
+  filterCjkFonts,
+  filterAsciiFonts,
+  inspectFontBlobCoverage,
+  classifyLocalFonts,
   getAsciiWidthRatio,
   getAsciiLetterSpacingEm,
+  getAutoCjkFontName,
+  getDefaultCjkFallback,
   wrapAsciiHtml,
 } from "../src/js/font_util.js";
 import { DEFAULT_PREFS } from "../src/js/pref.js";
@@ -137,7 +152,7 @@ test("isFontAvailable verifies whether a font family is installed via canvas mea
   assert.deepEqual(filtered, ["Cubic 11", "SymMingLiu", "monospace"]);
 });
 
-test("FontManager filters preset fonts by availability and validates custom font input", () => {
+test("FontManager renders 3-slot selectors, live preview, device font query, and custom font validation", () => {
   const fontManagerPath = path.resolve(
     "src/components/Settings/FontManager.js",
   );
@@ -152,29 +167,22 @@ test("FontManager filters preset fonts by availability and validates custom font
     "FontManager select should show custom font option only when queryLocalFonts is unsupported",
   );
   assert(
-    src.includes("filterAvailableFonts(PRESET_FONTS)"),
-    "FontManager should filter PRESET_FONTS using filterAvailableFonts before rendering options",
+    src.includes("PRESET_CJK_FONTS") &&
+      src.includes("PRESET_ASCII_FONTS") &&
+      src.includes("SYMBOL_FONT_OPTIONS") &&
+      src.includes("filterAvailableFonts(presetFonts)"),
+    "FontManager should filter CJK/ASCII preset fonts by availability and render symbol options",
   );
   assert(
-    src.includes("pruneUnavailableFonts()") &&
-      src.includes("filterAvailableFonts(parseFontList(this.props.value))"),
-    "FontManager should prune unavailable fonts from the active font list on mount and render",
+    src.includes("FontManager__PreviewBox") &&
+      src.includes("isFontAvailable(target)") &&
+      src.includes("options_fontList_notFound"),
+    "FontManager should render unified live preview and validate custom font existence",
   );
   assert(
-    src.includes("isFontAvailable(target)"),
-    "FontManager should verify font existence before adding custom font",
-  );
-  assert(
-    src.includes("options_fontList_notFound"),
-    "FontManager should display error message when custom font is not found",
-  );
-  assert(
-    src.includes("FontManager__Actions") &&
-      src.indexOf("FontManager__List") < src.indexOf("FontManager__Actions") &&
-      src.indexOf("FontManager__Actions") < src.indexOf("FontManager__AddBox") &&
-      src.indexOf("FontManager__Actions") < src.indexOf("this.handleQueryLocalFonts") &&
-      src.indexOf("FontManager__Actions") < src.indexOf("this.handleRestoreDefault"),
-    "FontManager should render query local fonts and restore default buttons above AddBox",
+    src.includes("this.handleQueryLocalFonts") &&
+      src.includes("this.handleRestoreDefault"),
+    "FontManager should expose query local fonts and restore default actions",
   );
 
   const zhMessages = JSON.parse(
@@ -183,70 +191,234 @@ test("FontManager filters preset fonts by availability and validates custom font
   const enMessages = JSON.parse(
     fs.readFileSync(path.resolve("src/_locales/en/messages.json"), "utf-8"),
   );
-  assert(zhMessages.options_fontList_customOption?.message);
-  assert(zhMessages.options_fontList_customPlaceholder?.message);
-  assert(zhMessages.options_fontList_backToSelect?.message);
-  assert(zhMessages.options_fontList_notFound?.message);
-  assert(enMessages.options_fontList_customOption?.message);
-  assert(enMessages.options_fontList_customPlaceholder?.message);
-  assert(enMessages.options_fontList_backToSelect?.message);
-  assert(enMessages.options_fontList_notFound?.message);
+  for (const key of [
+    "options_fontCjk",
+    "options_fontCjk_auto",
+    "options_fontAscii",
+    "options_fontAscii_sarasaTwbbs",
+    "options_fontAscii_followCjk",
+    "options_fontSymbol",
+    "options_fontSymbol_none",
+    "options_fontWeight",
+    "options_fontWeight_200",
+    "options_fontWeight_300",
+    "options_fontWeight_400",
+    "options_fontWeight_600",
+    "options_fontList_customOption",
+    "options_fontList_customPlaceholder",
+    "options_fontList_backToSelect",
+    "options_fontList_notFound",
+  ]) {
+    assert(zhMessages[key]?.message, `Missing zh_TW key ${key}`);
+    assert(enMessages[key]?.message, `Missing en key ${key}`);
+  }
 });
 
-test("FontManager handleAdd places newly added font at top priority (index 0)", () => {
-  const fontManagerPath = path.resolve(
-    "src/components/Settings/FontManager.js",
-  );
-  const src = fs.readFileSync(fontManagerPath, "utf-8");
-  const handleAddMatch = src.match(/handleAdd = \(fontName\) => \{[\s\S]*?\n  \};/);
-  assert(handleAddMatch, "FontManager must define handleAdd method");
+test("resolveFontStacks, extractFontSlotsFromFontFace, and isBbsSymbolChar separate CJK/ASCII/Symbol cleanly", () => {
+  assert(PRESET_CJK_FONTS.includes("Heiti TC"));
+  assert(PRESET_CJK_FONTS.includes("BiauKaiTC"));
+  assert(PRESET_ASCII_FONTS.includes("Sarasa TWBBS"));
+  assert(PRESET_ASCII_FONTS.includes("Menlo"));
+  assert.deepEqual(SYMBOL_FONT_OPTIONS, ["Sarasa TWBBS", "SymMingLiu", "none"]);
 
-  let updatedList = null;
-  const mockManager = {
-    state: {
-      isCustomInput: false,
-      selectedFont: "DFKai-SB",
-      customFontName: "",
-    },
-    getFontList: () => ["MingLiu", "monospace"],
-    updateFontList: (list) => {
-      updatedList = list;
-    },
-    setState: (s) => {
-      Object.assign(mockManager.state, s);
-    },
+  // Distinct CJK + ASCII + Symbol slots
+  const stacks = resolveFontStacks({
+    fontCjk: "Heiti TC",
+    fontAscii: "Menlo",
+    fontSymbol: "Sarasa TWBBS",
+  });
+  assert.equal(parseFontList(stacks.cjkFont)[0], "Heiti TC");
+  assert(!parseFontList(stacks.cjkFont).includes("Menlo"));
+  assert(!parseFontList(stacks.cjkFont).includes("Sarasa TWBBS"));
+  assert.equal(parseFontList(stacks.asciiFont)[0], "Menlo");
+  assert.equal(parseFontList(stacks.symbolFont)[0], "Sarasa TWBBS");
+
+  // Follow CJK / none symbol
+  const follow = resolveFontStacks({
+    fontCjk: "PingFang TC",
+    fontAscii: "",
+    fontSymbol: "none",
+  });
+  assert.equal(follow.asciiFont, follow.cjkFont);
+  assert.equal(follow.symbolFont, follow.cjkFont);
+
+  // Extract slots from legacy fontFace strings
+  assert.deepEqual(
+    extractFontSlotsFromFontFace(
+      "'Sarasa TWBBS', 'Microsoft JhengHei', 'PingFang TC', MingLiu, monospace",
+    ),
+    { fontCjk: "", fontAscii: "Sarasa TWBBS", fontSymbol: "Sarasa TWBBS" },
+  );
+  assert.deepEqual(
+    extractFontSlotsFromFontFace("Consolas, SymMingLiu, 'Heiti TC', monospace"),
+    { fontCjk: "Heiti TC", fontAscii: "Consolas", fontSymbol: "SymMingLiu" },
+  );
+  assert.deepEqual(
+    extractFontSlotsFromFontFace("'Heiti TC', monospace"),
+    { fontCjk: "Heiti TC", fontAscii: "", fontSymbol: "none" },
+  );
+
+  // BBS symbol classification
+  assert.equal(isBbsSymbolChar("─"), true);
+  assert.equal(isBbsSymbolChar("★"), true);
+  assert.equal(isBbsSymbolChar("①"), true);
+  assert.equal(isBbsSymbolChar("α"), true);
+  assert.equal(isBbsSymbolChar("中"), false);
+  assert.equal(isBbsSymbolChar("A"), false);
+  assert.equal(isBbsSymbolCodePoint(0x2502), true);
+  assert.equal(isBbsSymbolCodePoint(0x4e2d), false);
+});
+
+test("hasCjkGlyphs, filterCjkFonts, and filterAsciiFonts distinguish CJK vs pure-Latin vs non-Latin fonts", () => {
+  // Mock canvas rendering distinct alpha patterns for CJK vs Latin vs Arabic-only fonts
+  const makeProbeCanvas = () => {
+    let curFont = "";
+    let curText = "";
+    return {
+      width: 0,
+      height: 0,
+      getContext: () => ({
+        set font(v) {
+          curFont = v;
+        },
+        clearRect() {},
+        fillText(t) {
+          curText = t;
+        },
+        getImageData(_x, _y, w, h) {
+          const data = new Uint8ClampedArray(w * h * 4);
+          const isCjkText = curText.includes("永");
+          let sig = 1; // sans-serif default
+          if (curFont.includes("serif") && !curFont.includes("sans-serif")) {
+            sig = 2;
+          } else if (curFont.includes("monospace")) {
+            sig = 3;
+          }
+          if (isCjkText) {
+            if (curFont.includes('"Heiti TC"')) sig = 10;
+            else if (curFont.includes('"PingFang TC"')) sig = 1; // matches sans-serif, differs from serif!
+            else if (curFont.includes('"BiauKaiTC"')) sig = 11;
+            // Menlo / Arial / Geeza Pro fall back to sans-serif/serif/monospace
+          } else {
+            if (curFont.includes('"Menlo"')) sig = 20;
+            else if (curFont.includes('"Heiti TC"')) sig = 21;
+            else if (curFont.includes('"PingFang TC"')) sig = 1; // matches sans-serif, differs from serif!
+            // Geeza Pro (Arabic-only) has no ASCII -> falls back to generic
+          }
+          data[3] = sig;
+          return { data };
+        },
+      }),
+    };
   };
 
-  const fnBody = handleAddMatch[0]
-    .replace(/^handleAdd = \(fontName\) => \{/, "")
-    .replace(/\};$/, "");
-  const runHandleAdd = new Function(
-    "fontName",
-    "parseFontList",
-    "isFontAvailable",
-    "_",
-    fnBody,
-  ).bind(mockManager);
+  const c = makeProbeCanvas();
+  assert.equal(hasCjkGlyphs("Heiti TC", c), true);
+  assert.equal(hasCjkGlyphs("PingFang TC", c), true);
+  assert.equal(hasCjkGlyphs("BiauKaiTC", c), true);
+  assert.equal(hasCjkGlyphs("Menlo", c), false);
+  assert.equal(hasCjkGlyphs("Arial", c), false);
+  assert.equal(hasCjkGlyphs("Sarasa TWBBS", c), false);
 
-  // 1. Add a new font -> placed at index 0
-  runHandleAdd(
-    undefined,
-    (s) => [s],
-    () => true,
-    (k) => k,
+  assert.deepEqual(
+    filterCjkFonts(["Menlo", "Heiti TC", "PingFang TC", "Arial", "Sarasa TWBBS", "BiauKaiTC"], c),
+    ["Heiti TC", "PingFang TC", "BiauKaiTC"],
   );
-  assert.deepEqual(updatedList, ["DFKai-SB", "MingLiu", "monospace"]);
 
-  // 2. Re-adding an existing lower-priority font moves it to index 0
-  mockManager.state.selectedFont = "monospace";
-  mockManager.getFontList = () => ["DFKai-SB", "MingLiu", "monospace"];
-  runHandleAdd(
-    undefined,
-    (s) => [s],
-    () => true,
-    (k) => k,
+  assert.equal(hasAsciiGlyphs("Menlo", c), true);
+  assert.equal(hasAsciiGlyphs("Sarasa TWBBS", c), true);
+  assert.equal(hasAsciiGlyphs("Geeza Pro", c), false);
+  assert.deepEqual(
+    filterAsciiFonts(["Menlo", "Geeza Pro", "Heiti TC", "Sarasa TWBBS"], c),
+    ["Menlo", "Heiti TC", "Sarasa TWBBS"],
   );
-  assert.deepEqual(updatedList, ["monospace", "DFKai-SB", "MingLiu"]);
+
+  // getAutoCjkFontName & resolveFontStacks pick native CJK font per OS (Apple/Windows/Linux)
+  const allFontsCanvas = {
+    getContext: () => ({
+      _font: "",
+      set font(v) { this._font = v; },
+      measureText() {
+        const has =
+          this._font.includes('"PingFang TC"') ||
+          this._font.includes('"Microsoft JhengHei"') ||
+          this._font.includes('"Noto Sans Mono CJK TC"');
+        return { width: has ? 555 : 500 };
+      },
+    }),
+  };
+  const macNav = { platform: "MacIntel", userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X)" };
+  const winNav = { platform: "Win32", userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" };
+  const linuxNav = { platform: "Linux x86_64", userAgent: "Mozilla/5.0 (X11; Linux x86_64)" };
+  assert.equal(getDefaultCjkFallback(macNav)[0], "PingFang TC");
+  assert.equal(getDefaultCjkFallback(winNav)[0], "Microsoft JhengHei");
+  assert.equal(getDefaultCjkFallback(linuxNav)[0], "Noto Sans Mono CJK TC");
+  assert.equal(getAutoCjkFontName(allFontsCanvas, macNav), "PingFang TC");
+  assert.equal(getAutoCjkFontName(allFontsCanvas, winNav), "Microsoft JhengHei");
+  assert.equal(getAutoCjkFontName(allFontsCanvas, linuxNav), "Noto Sans Mono CJK TC");
+  assert.equal(parseFontList(resolveFontStacks({ nav: macNav }).cjkFont)[0], "PingFang TC");
+  assert.equal(parseFontList(resolveFontStacks({ nav: winNav }).cjkFont)[0], "Microsoft JhengHei");
+  assert.equal(parseFontList(resolveFontStacks({ nav: linuxNav }).cjkFont)[0], "Noto Sans Mono CJK TC");
+  assert.equal(getAutoCjkFontName(), null);
+});
+
+test("inspectFontBlobCoverage and classifyLocalFonts inspect real SFNT cmap tables accurately", async () => {
+  // Build minimal valid SFNT buffers with format-4 cmap for TC+ASCII vs ASCII-only vs non-Latin
+  function makeMockSfntBlob(codepoints) {
+    const sorted = [...codepoints].sort((a, b) => a - b);
+    const segs = sorted.map((cp, idx) => ({ start: cp, end: cp, delta: (idx + 1 - cp) & 0xffff }));
+    segs.push({ start: 0xffff, end: 0xffff, delta: 1 });
+    const segCount = segs.length;
+    const segCountX2 = segCount * 2;
+    const subLen = 14 + 2 + segCount * 8;
+    const cmapLen = 4 + 8 + subLen;
+    const total = 12 + 16 + cmapLen;
+    const buf = new ArrayBuffer(total);
+    const v = new DataView(buf);
+    v.setUint32(0, 0x00010000, false);
+    v.setUint16(4, 1, false); // numTables = 1
+    v.setUint32(12, 0x636d6170, false); // 'cmap'
+    v.setUint32(20, 28, false); // offset
+    v.setUint32(24, cmapLen, false); // length
+    // cmap header
+    v.setUint16(28, 0, false);
+    v.setUint16(30, 1, false); // 1 subtable
+    v.setUint16(32, 3, false); // platform 3 (Windows)
+    v.setUint16(34, 1, false); // encoding 1 (Unicode BMP)
+    v.setUint32(36, 12, false); // subtable offset from cmap start
+    const s = 40;
+    v.setUint16(s, 4, false); // format 4
+    v.setUint16(s + 2, subLen, false);
+    v.setUint16(s + 6, segCountX2, false);
+    let p = s + 14;
+    for (const seg of segs) { v.setUint16(p, seg.end, false); p += 2; }
+    p += 2; // reservedPad
+    for (const seg of segs) { v.setUint16(p, seg.start, false); p += 2; }
+    for (const seg of segs) { v.setInt16(p, seg.delta, false); p += 2; }
+    for (const seg of segs) { v.setUint16(p, 0, false); p += 2; }
+    return new Blob([buf]);
+  }
+
+  const tcBlob = makeMockSfntBlob([0x41, 0x67, 0x30, 0x570b, 0x9ad4, 0x9019, 0x9ebc]);
+  const latinBlob = makeMockSfntBlob([0x41, 0x67, 0x30]);
+  const scOnlyBlob = makeMockSfntBlob([0x41, 0x67, 0x30, 0x56fd, 0x4f53, 0x8fd9, 0x4e48]); // 国体这么 (no TC!)
+  const arabicBlob = makeMockSfntBlob([0x0627, 0x0628]);
+
+  assert.deepEqual(await inspectFontBlobCoverage(tcBlob), { hasCjk: true, hasAscii: true });
+  assert.deepEqual(await inspectFontBlobCoverage(latinBlob), { hasCjk: false, hasAscii: true });
+  assert.deepEqual(await inspectFontBlobCoverage(scOnlyBlob), { hasCjk: false, hasAscii: true });
+  assert.deepEqual(await inspectFontBlobCoverage(arabicBlob), { hasCjk: false, hasAscii: false });
+
+  const classified = await classifyLocalFonts([
+    { family: "Heiti TC", style: "Light", blob: async () => tcBlob },
+    { family: "Menlo", style: "Regular", blob: async () => latinBlob },
+    { family: "SimHei", style: "Regular", blob: async () => scOnlyBlob },
+    { family: "Geeza Pro", style: "Regular", blob: async () => arabicBlob },
+    { family: "Sarasa TWBBS", style: "Regular", blob: async () => latinBlob },
+  ]);
+  assert.deepEqual(classified.cjkFonts, ["Heiti TC"]);
+  assert.deepEqual(classified.asciiFonts, ["Heiti TC", "Menlo", "Sarasa TWBBS", "SimHei"]);
+  assert.equal(classified.totalCount, 5);
 });
 
 test("getAsciiWidthRatio and getAsciiLetterSpacingEm compute letter-spacing compensation for Courier and wide monospace fonts", () => {
@@ -397,23 +569,29 @@ test("getAsciiWidthRatio and getAsciiLetterSpacingEm prevent squished text in DO
   }
 });
 
-test("Sarasa TWBBS bundled webfont is valid WOFF2, default font, and uses BBS symbol preview", () => {
-  const fontPath = path.resolve("src/fonts/sarasa-twbbs.woff2");
+test("Sarasa TWBBS bundled multi-weight webfonts are valid WOFF2 and wired as default", () => {
+  const weightFiles = [
+    "sarasa-twbbs-extralight.woff2",
+    "sarasa-twbbs-light.woff2",
+    "sarasa-twbbs.woff2",
+    "sarasa-twbbs-semibold.woff2",
+  ];
   const licensePath = path.resolve("src/fonts/OFL-Sarasa.txt");
-  const buf = fs.readFileSync(fontPath);
-  assert.equal(
-    buf.subarray(0, 4).toString("ascii"),
-    "wOF2",
-    "sarasa-twbbs.woff2 must have valid WOFF2 signature",
-  );
-  assert(fs.existsSync(licensePath), "OFL-Sarasa.txt license must accompany the font");
-
   const mainCss = fs.readFileSync(path.resolve("src/css/main.css"), "utf-8");
-  assert(
-    mainCss.includes('font-family: "Sarasa TWBBS"') &&
-      mainCss.includes("../fonts/sarasa-twbbs.woff2"),
-    "main.css must declare @font-face for Sarasa TWBBS",
-  );
+
+  for (const file of weightFiles) {
+    const buf = fs.readFileSync(path.resolve("src/fonts", file));
+    assert.equal(
+      buf.subarray(0, 4).toString("ascii"),
+      "wOF2",
+      `${file} must have valid WOFF2 signature`,
+    );
+    assert(
+      mainCss.includes(`../fonts/${file}`),
+      `main.css must declare @font-face for ${file}`,
+    );
+  }
+  assert(fs.existsSync(licensePath), "OFL-Sarasa.txt license must accompany the font");
 
   const defaultList = parseFontList(DEFAULT_PREFS.fontFace);
   assert.equal(defaultList[0], "Sarasa TWBBS");
@@ -421,6 +599,9 @@ test("Sarasa TWBBS bundled webfont is valid WOFF2, default font, and uses BBS sy
   assert.equal(defaultList[2], "PingFang TC");
   assert.deepEqual(defaultList.slice(-2), ["MingLiu", "monospace"]);
   assert(!defaultList.includes("PMingLiU"));
+  assert.equal(DEFAULT_PREFS.fontAscii, "Sarasa TWBBS");
+  assert.equal(DEFAULT_PREFS.fontSymbol, "Sarasa TWBBS");
+  assert.equal(DEFAULT_PREFS.fontCjk, "");
 
   assert.equal(getAsciiWidthRatio(DEFAULT_PREFS.fontFace, null), 0.5);
   assert.equal(getAsciiLetterSpacingEm(DEFAULT_PREFS.fontFace, null), 0);
@@ -428,28 +609,6 @@ test("Sarasa TWBBS bundled webfont is valid WOFF2, default font, and uses BBS sy
   assert.equal(isBbsSymbolFont("Sarasa TWBBS"), true);
   assert.equal(isBbsSymbolFont("SymMingLiu"), true);
   assert.equal(isBbsSymbolFont("Microsoft JhengHei"), false);
-
-  const fontManagerSrc = fs.readFileSync(
-    path.resolve("src/components/Settings/FontManager.js"),
-    "utf-8",
-  );
-  assert(
-    fontManagerSrc.includes("isBbsSymbolFont") &&
-      fontManagerSrc.includes("options_fontList_previewBbsSymbol"),
-    "FontManager must use options_fontList_previewBbsSymbol for BBS symbol fonts",
-  );
-
-  const zhMessages = JSON.parse(
-    fs.readFileSync(path.resolve("src/_locales/zh_TW/messages.json"), "utf-8"),
-  );
-  const enMessages = JSON.parse(
-    fs.readFileSync(path.resolve("src/_locales/en/messages.json"), "utf-8"),
-  );
-  assert.equal(
-    zhMessages.options_fontList_previewBbsSymbol?.message,
-    "這是為BBS設計的特殊英文與符號字體，\n建議放在字型列表開頭。",
-  );
-  assert(enMessages.options_fontList_previewBbsSymbol?.message);
 });
 
 test("migrateLegacyFontFace migrates SymMingLiu and MingLiu/PMingLiU cleanly across platforms", () => {

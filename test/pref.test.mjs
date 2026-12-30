@@ -4,11 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   DEFAULT_PREFS,
+  FONT_WEIGHT_OPTIONS,
   PREF_STORAGE_KEY,
   STORAGE_KEY_ANTI_IDLE_RESET,
   STORAGE_KEY_FONT_TWBBS_MIGRATION,
   getDefaultFontSize,
   getDefaultPrefs,
+  normalizeFontWeight,
   parseDefaultPlugins,
   parseDefaultPrefs,
   readValuesWithDefault,
@@ -682,6 +684,45 @@ test('readValuesWithDefault performs one-off fontFace migration to Sarasa TWBBS 
     updatePrefs({ fontFace: 'MingLiu, SymMingLiu, monospace' });
     const afterManual = readValuesWithDefault();
     assert.equal(afterManual.fontFace, 'MingLiu, SymMingLiu, monospace');
+  } finally {
+    globalThis.window = originalWindow;
+  }
+});
+
+test('normalizeFontWeight and readValuesWithDefault handle 200/300/400/600 weights', () => {
+  assert.deepEqual(FONT_WEIGHT_OPTIONS, [200, 300, 400, 600]);
+  assert.equal(DEFAULT_PREFS.fontWeight, 400);
+  assert.equal(normalizeFontWeight(200), 200);
+  assert.equal(normalizeFontWeight(300), 300);
+  assert.equal(normalizeFontWeight('300'), 300);
+  assert.equal(normalizeFontWeight(400), 400);
+  assert.equal(normalizeFontWeight(600), 600);
+  assert.equal(normalizeFontWeight(500), 400);
+  assert.equal(normalizeFontWeight(700), 400);
+  assert.equal(normalizeFontWeight('bold'), 400);
+  assert.equal(normalizeFontWeight(undefined), 400);
+
+  const originalWindow = globalThis.window;
+  try {
+    const mockStorage = new MockLocalStorage();
+    globalThis.window = { localStorage: mockStorage };
+
+    assert.equal(readValuesWithDefault().fontWeight, 400);
+
+    updatePrefs({ fontWeight: 300 });
+    assert.equal(readValuesWithDefault().fontWeight, 300);
+
+    updatePrefs({ fontWeight: 999 });
+    assert.equal(readValuesWithDefault().fontWeight, 400);
+
+    // Explicit 3-slot fonts persist and sync combined fontFace
+    updatePrefs({ fontCjk: 'Heiti TC', fontAscii: 'Menlo', fontSymbol: 'Sarasa TWBBS' });
+    const slotted = readValuesWithDefault();
+    assert.equal(slotted.fontCjk, 'Heiti TC');
+    assert.equal(slotted.fontAscii, 'Menlo');
+    assert.equal(slotted.fontSymbol, 'Sarasa TWBBS');
+    assert.ok(slotted.fontFace.includes('Menlo'));
+    assert.ok(slotted.fontFace.includes('Heiti TC'));
   } finally {
     globalThis.window = originalWindow;
   }

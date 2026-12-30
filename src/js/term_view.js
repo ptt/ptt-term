@@ -9,8 +9,8 @@ import { _ } from './i18n';
 import { setTimer } from './util';
 import { hasWebKitImeQuirk, shouldPreserveDomSelection } from './quirks';
 import { wcwidth, wcswidth, stringWidth } from './string_util';
-import { DEFAULT_PREFS, getDefaultFontSize } from './pref.js';
-import { getAsciiLetterSpacingEm, getAsciiWidthRatio, parseFontList } from './font_util.js';
+import { DEFAULT_PREFS, getDefaultFontSize, normalizeFontSymbol, normalizeFontWeight } from './pref.js';
+import { getAsciiLetterSpacingEm, getAsciiWidthRatio, parseFontList, resolveFontStacks } from './font_util.js';
 
 const DEFINE_INPUT_BUFFER_SIZE = 12;
 
@@ -106,16 +106,26 @@ export class TermView extends EventEmitter {
   this.screenContainer = screenContainer;
 
   this.mainDisplay.style.border = '0px';
-  this.setFontFace(DEFAULT_PREFS.fontFace);
+  this.fontCjk = DEFAULT_PREFS.fontCjk;
+  this.fontAscii = DEFAULT_PREFS.fontAscii;
+  this.fontSymbol = DEFAULT_PREFS.fontSymbol;
+  this.fontWeight = DEFAULT_PREFS.fontWeight;
+  this.setFontSlots({
+    fontCjk: DEFAULT_PREFS.fontCjk,
+    fontAscii: DEFAULT_PREFS.fontAscii,
+    fontSymbol: DEFAULT_PREFS.fontSymbol,
+  });
+  this.setFontWeight(DEFAULT_PREFS.fontWeight);
   this.fixedResize(this.fontSizePx);
 
   if (typeof document !== 'undefined' && document.fonts) {
     const handleFontsLoaded = () => {
       if (this.fontFace) {
-        this.setFontFace(this.fontFace);
-        if (!this.useCanvasEngine) {
-          this.redraw(true);
+        this.setFontFace(this.fontFace, { preserveSlots: true });
+        if (this.mainDisplay?.style && this.fontCjkStack) {
+          this.mainDisplay.style.setProperty('font-family', this.fontCjkStack, 'important');
         }
+        this.redraw(true);
         this.updateCursorPos();
       }
     };
@@ -415,30 +425,88 @@ export class TermView extends EventEmitter {
     }, 200);
   }
 
-  setFontFace(fontFace) {
-    this.fontFace = fontFace;
+  _ensureWebFontsLoaded(fontFace, fontWeight) {
     if (
-      typeof document !== 'undefined' &&
-      document.fonts &&
-      typeof document.fonts.load === 'function'
+      typeof document === 'undefined' ||
+      !document.fonts ||
+      typeof document.fonts.load !== 'function'
     ) {
-      const requested = this._requestedWebFonts || (this._requestedWebFonts = new Set());
-      const fonts = parseFontList(fontFace);
-      for (const f of fonts) {
-        const lower = f.toLowerCase();
-        if (lower === 'sarasa twbbs' && !requested.has(lower)) {
-          requested.add(lower);
+      return;
+    }
+    const requested = this._requestedWebFonts || (this._requestedWebFonts = new Set());
+    const weight = normalizeFontWeight(fontWeight);
+    const fonts = parseFontList(fontFace);
+    for (const f of fonts) {
+      const lower = f.toLowerCase();
+      if (lower === 'sarasa twbbs') {
+        const key = `${lower}:${weight}`;
+        if (!requested.has(key)) {
+          requested.add(key);
           try {
-            document.fonts.load('16px "Sarasa TWBBS"', 'A').catch(() => {});
-          } catch (e) {}
-        } else if (lower === 'symmingliu' && !requested.has(lower)) {
-          requested.add(lower);
-          try {
-            document.fonts.load('16px SymMingLiu').catch(() => {});
+            document.fonts
+              .load(`${weight} 16px "Sarasa TWBBS"`, 'A')
+              .then(() => {
+                if (this.fontWeight === weight) {
+                  this.redraw(true);
+                }
+              })
+              .catch(() => {});
           } catch (e) {}
         }
+      } else if (lower === 'symmingliu' && !requested.has(lower)) {
+        requested.add(lower);
+        try {
+          document.fonts
+            .load('16px SymMingLiu')
+            .then(() => this.redraw(true))
+            .catch(() => {});
+        } catch (e) {}
       }
     }
+  }
+
+  setFontSlots(patch = {}) {
+    if (patch.fontCjk !== undefined) {
+      this.fontCjk = typeof patch.fontCjk === 'string' ? patch.fontCjk.trim() : '';
+    }
+    if (patch.fontAscii !== undefined) {
+      this.fontAscii = typeof patch.fontAscii === 'string' ? patch.fontAscii.trim() : '';
+    }
+    if (patch.fontSymbol !== undefined) {
+      this.fontSymbol = normalizeFontSymbol(patch.fontSymbol);
+    }
+    const stacks = resolveFontStacks({
+      fontCjk: this.fontCjk,
+      fontAscii: this.fontAscii,
+      fontSymbol: this.fontSymbol,
+    });
+    this.fontCjkStack = stacks.cjkFont;
+    this.fontAsciiStack = stacks.asciiFont;
+    this.fontSymbolStack = stacks.symbolFont;
+    if (this.termWin?.style) {
+      this.termWin.style.setProperty('--font-cjk', this.fontCjkStack);
+      this.termWin.style.setProperty('--font-ascii', this.fontAsciiStack);
+      this.termWin.style.setProperty('--font-symbol', this.fontSymbolStack);
+    }
+    this.setFontFace(stacks.fontFace, { preserveSlots: true });
+    if (this.mainDisplay?.style) {
+      this.mainDisplay.style.setProperty('font-family', this.fontCjkStack, 'important');
+    }
+  }
+
+  setFontFace(fontFace, { preserveSlots = false } = {}) {
+    this.fontFace = fontFace;
+    if (!preserveSlots) {
+      this.fontCjkStack = fontFace;
+      this.fontAsciiStack = fontFace;
+      this.fontSymbolStack = fontFace;
+      if (this.termWin?.style) {
+        this.termWin.style.setProperty('--font-cjk', fontFace);
+        this.termWin.style.setProperty('--font-ascii', fontFace);
+        this.termWin.style.setProperty('--font-symbol', fontFace);
+      }
+    }
+    this._ensureWebFontsLoaded(fontFace, this.fontWeight);
     const asciiLsEm = getAsciiLetterSpacingEm(this.fontFace);
     this.asciiLetterSpacing = asciiLsEm ? `${asciiLsEm}em` : '0px';
     if (this.termWin?.style) {
@@ -450,6 +518,30 @@ export class TermView extends EventEmitter {
     this.cursor?.style?.setProperty('font-family', this.fontFace, 'important');
     this.app?.emit?.('term:font-update', {
       fontFace: this.fontFace,
+      fontCjkStack: this.fontCjkStack,
+      fontAsciiStack: this.fontAsciiStack,
+      fontSymbolStack: this.fontSymbolStack,
+      fontWeight: this.fontWeight,
+      asciiLetterSpacing: this.asciiLetterSpacing,
+    });
+  }
+
+  setFontWeight(fontWeight) {
+    this.fontWeight = normalizeFontWeight(fontWeight);
+    this._ensureWebFontsLoaded(this.fontFace, this.fontWeight);
+    const weightStr = String(this.fontWeight);
+    if (this.termWin?.style) {
+      this.termWin.style.setProperty('--font-weight', weightStr);
+    }
+    this.input?.style?.setProperty('font-weight', weightStr);
+    this.mainDisplay?.style?.setProperty('font-weight', weightStr);
+    this.cursor?.style?.setProperty('font-weight', weightStr);
+    this.app?.emit?.('term:font-update', {
+      fontFace: this.fontFace,
+      fontCjkStack: this.fontCjkStack,
+      fontAsciiStack: this.fontAsciiStack,
+      fontSymbolStack: this.fontSymbolStack,
+      fontWeight: this.fontWeight,
       asciiLetterSpacing: this.asciiLetterSpacing,
     });
   }
@@ -571,6 +663,10 @@ export class TermView extends EventEmitter {
           scaleY: this.scaleY,
           fontSize: currentFontSize,
           fontFace: this.fontFace,
+          fontAscii: this.fontAsciiStack || this.fontFace,
+          fontCjk: this.fontCjkStack || this.fontFace,
+          fontSymbol: this.fontSymbolStack || this.fontFace,
+          fontWeight: this.fontWeight,
           highlightBG: this.highlightBG,
           nowHighlight: this.highlightedRow,
           buf: this.buf,
@@ -1182,7 +1278,8 @@ export class TermView extends EventEmitter {
         this._measureCtx = c && typeof c.getContext === 'function' ? c.getContext('2d') : null;
       }
       if (this._measureCtx) {
-        this._measureCtx.font = `${effectiveChh}px ${this.fontFace || 'monospace'}`;
+        const weightPrefix = this.fontWeight && this.fontWeight !== 400 ? `${this.fontWeight} ` : '';
+        this._measureCtx.font = `${weightPrefix}${effectiveChh}px ${this.fontFace || 'monospace'}`;
         const measured = this._measureCtx.measureText(val).width;
         if (measured > 0) {
           naturalWidth = measured;

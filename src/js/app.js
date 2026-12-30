@@ -12,7 +12,7 @@ import { setupI18n } from './i18n';
 import { setTimer, parseConnectUrl } from './util';
 import { hasWebKitImeQuirk, shouldPreserveDomSelection } from './quirks';
 import { setTerminalBellEnabled, setWindowFocused, isWindowFocused, playTerminalBell } from './bell.js';
-import { DEFAULT_PREFS, getDefaultFontSize, normalizeMouseButtonAction, readValuesWithDefault, writeValues } from './pref.js';
+import { DEFAULT_PREFS, getDefaultFontSize, normalizeFontSymbol, normalizeFontWeight, normalizeMouseButtonAction, readValuesWithDefault, writeValues } from './pref.js';
 import { applyColorScheme } from './color_schemes.js';
 import AppOverlay from '../components/AppOverlay';
 import { getSite } from './sites';
@@ -1178,7 +1178,32 @@ export class App extends EventEmitter {
         case 'fontFace': {
           let fontFace = value;
           if (!fontFace) fontFace = 'monospace';
-          this.view.setFontFace(fontFace);
+          const hasSlots =
+            this.prefValues &&
+            (this.prefValues.fontCjk !== undefined ||
+              this.prefValues.fontAscii !== undefined ||
+              this.prefValues.fontSymbol !== undefined);
+          this.view.setFontFace(fontFace, { preserveSlots: Boolean(hasSlots) });
+          if (hasSlots && this.view.mainDisplay?.style && this.view.fontCjkStack) {
+            this.view.mainDisplay.style.setProperty('font-family', this.view.fontCjkStack, 'important');
+          }
+          if (!this._batchUpdatingPrefs) {
+            this.view.redraw(true);
+          }
+          break;
+        }
+        case 'fontCjk':
+        case 'fontAscii':
+        case 'fontSymbol': {
+          const nextVal = key === 'fontSymbol' ? normalizeFontSymbol(value) : (value || '');
+          this.view.setFontSlots({ [key]: nextVal });
+          if (!this._batchUpdatingPrefs) {
+            this.view.redraw(true);
+          }
+          break;
+        }
+        case 'fontWeight': {
+          this.view.setFontWeight(normalizeFontWeight(value));
           if (!this._batchUpdatingPrefs) {
             this.view.redraw(true);
           }

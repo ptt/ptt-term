@@ -1,11 +1,37 @@
 @font-face {
   font-family: SymMingLiu;
   src: url("../fonts/symmingliu.woff2") format("woff2");
+  font-weight: 100 900;
+}
+
+@font-face {
+  font-family: "Sarasa TWBBS";
+  src: url("../fonts/sarasa-twbbs-extralight.woff2") format("woff2");
+  font-weight: 100 299;
+  unicode-range: U+0020-007E, U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF,
+    U+FE30-FF9F, U+FFE0-FFE6;
+}
+
+@font-face {
+  font-family: "Sarasa TWBBS";
+  src: url("../fonts/sarasa-twbbs-light.woff2") format("woff2");
+  font-weight: 300 399;
+  unicode-range: U+0020-007E, U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF,
+    U+FE30-FF9F, U+FFE0-FFE6;
 }
 
 @font-face {
   font-family: "Sarasa TWBBS";
   src: url("../fonts/sarasa-twbbs.woff2") format("woff2");
+  font-weight: 400 599;
+  unicode-range: U+0020-007E, U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF,
+    U+FE30-FF9F, U+FFE0-FFE6;
+}
+
+@font-face {
+  font-family: "Sarasa TWBBS";
+  src: url("../fonts/sarasa-twbbs-semibold.woff2") format("woff2");
+  font-weight: 600 900;
   unicode-range: U+0020-007E, U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF,
     U+FE30-FF9F, U+FFE0-FFE6;
 }
@@ -79,15 +105,18 @@ img.hyperLinkPreview {
 
 .main {
   font-family: var(
-    --font-face,
-    "Sarasa TWBBS",
-    "Microsoft JhengHei",
-    "PingFang TC",
-    "Noto Sans Mono CJK TC",
-    "Noto Sans CJK TC",
-    MingLiu,
-    monospace
+    --font-cjk,
+    var(--font-face,
+      "Sarasa TWBBS",
+      "Microsoft JhengHei",
+      "PingFang TC",
+      "Noto Sans Mono CJK TC",
+      "Noto Sans CJK TC",
+      MingLiu,
+      monospace
+    )
   );
+  font-weight: var(--font-weight, 400);
   font-size: 26px;
   line-height: 100%;
   margin-top: 0px;
@@ -174,23 +203,35 @@ span[data-type="termline"],
   display: none;
   text-align: left;
   font-family: var(
-    --font-face,
-    "Sarasa TWBBS",
-    "Microsoft JhengHei",
-    "PingFang TC",
-    "Noto Sans Mono CJK TC",
-    "Noto Sans CJK TC",
-    MingLiu,
-    monospace
+    --font-cjk,
+    var(--font-face,
+      "Sarasa TWBBS",
+      "Microsoft JhengHei",
+      "PingFang TC",
+      "Noto Sans Mono CJK TC",
+      "Noto Sans CJK TC",
+      MingLiu,
+      monospace
+    )
   );
+  font-weight: var(--font-weight, 400);
 }
 
 #easyReadingOverlay * {
   font-family: inherit !important;
 }
 
+.main .term-ascii,
+#easyReadingOverlay .term-ascii,
 .term-ascii {
+  font-family: var(--font-ascii, var(--font-face)) !important;
   letter-spacing: var(--term-ascii-ls, 0px);
+}
+
+.main .term-bbs-sym,
+#easyReadingOverlay .term-bbs-sym,
+.term-bbs-sym {
+  font-family: var(--font-symbol, var(--font-face)) !important;
 }
 
 #easyReadingContent {
@@ -303,6 +344,7 @@ span[data-type="termline"],
 
 .terminal_display {
   font-family: var(--font-face, MingLiu, monospace);
+  font-weight: var(--font-weight, 400);
   font-size: 26px;
   line-height: 26px;
   white-space: pre;

@@ -1,6 +1,7 @@
 import ForceWidthWord from "./ForceWidthWord";
 import TwoColorWord from "./TwoColorWord";
 import ColorSpan from "./ColorSpan";
+import { isBbsSymbolChar } from "../../../js/font_util";
 
 export class WordSegmentBuilder {
   constructor(key, colorState) {
@@ -16,7 +17,26 @@ export class WordSegmentBuilder {
   appendNormalText(text, isDBCS = false) {
     const last = this.inner[this.inner.length - 1];
     if (isDBCS) {
-      if (typeof last === "string") {
+      if (isBbsSymbolChar(text)) {
+        if (
+          last &&
+          typeof last === "object" &&
+          last.type === "span" &&
+          last.props?.className === "term-bbs-sym"
+        ) {
+          this.inner[this.inner.length - 1] = (
+            <span key={last.key} className="term-bbs-sym">
+              {last.props.children + text}
+            </span>
+          );
+        } else {
+          this.inner.push(
+            <span key={this.inner.length} className="term-bbs-sym">
+              {text}
+            </span>
+          );
+        }
+      } else if (typeof last === "string") {
         this.inner[this.inner.length - 1] = last + text;
       } else {
         this.inner.push(text);
@@ -105,7 +125,7 @@ WordSegmentBuilder.NullObject = {
 
   build() {
     return false;
-  }
+  },
 };
 
 export default WordSegmentBuilder;
