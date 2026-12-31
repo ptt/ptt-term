@@ -196,6 +196,20 @@ span[data-type="termline"],
   line-height: var(--term-chh, 100%);
 }
 
+/* An inline background is as tall as the font (1.3em+ for most CJK fonts) and
+   would cover the next row, so give coloured runs the height of the row. */
+:is(
+    .b1, .b2, .b3, .b4, .b5, .b6, .b7, .b8,
+    .b9, .b10, .b11, .b12, .b13, .b14, .b15
+  ):not(.o) {
+  display: inline-block;
+  height: var(--term-chh, 1em);
+  line-height: var(--term-chh, 100%);
+  vertical-align: top;
+  /* A link's underline does not reach into an inline-block by itself. */
+  text-decoration: inherit;
+}
+
 #screenContainer,
 #mainContainer {
   position: relative;
@@ -252,12 +266,20 @@ span[data-type="termline"],
 .term-ascii {
   font-family: var(--font-ascii, var(--font-face)) !important;
   letter-spacing: var(--term-ascii-ls, 0px);
+  /* Keep the baseline of the row's own font when metrics differ. */
+  line-height: 0;
 }
 
 .main .term-bbs-sym,
 #easyReadingOverlay .term-bbs-sym,
 .term-bbs-sym {
   font-family: var(--font-symbol, var(--font-face)) !important;
+  /* Sit in the row by its own metrics, or blocks and rules follow the CJK
+     font's baseline and leave the cell. */
+  display: inline-block;
+  height: var(--term-chh, 1em);
+  line-height: var(--term-chh, 100%);
+  vertical-align: top;
 }
 
 #easyReadingContent {

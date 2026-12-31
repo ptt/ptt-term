@@ -1533,6 +1533,11 @@ test('Issue #33 fixes: EasyReading inline image row expansion, image load progre
     mainCss.includes('span[data-type="termline"]'),
     'main.css must explicitly style span[data-type="termline"] with height var(--term-chh, auto)'
   );
+  const bgRule = mainCss.match(/:is\(\s*\.b1,[^{]*\{[^}]*\}/)?.[0] || '';
+  assert.ok(
+    bgRule.includes('.b15') && bgRule.includes('display: inline-block') && bgRule.includes('height: var(--term-chh'),
+    'coloured runs must be one row tall, or tall CJK fonts paint over the next row'
+  );
 
   const prefSrc = fs.readFileSync(path.resolve('src/js/pref.js'), 'utf-8');
   assert.ok(
