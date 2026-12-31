@@ -7,7 +7,6 @@ import {
   FONT_WEIGHT_OPTIONS,
   PREF_STORAGE_KEY,
   STORAGE_KEY_ANTI_IDLE_RESET,
-  STORAGE_KEY_FONT_TWBBS_MIGRATION,
   getActiveFontWeight,
   getDefaultFontSize,
   getDefaultPrefs,
@@ -653,41 +652,31 @@ test('writeValues and updatePrefs record one-time reset completion flag', () => 
   }
 });
 
-test('readValuesWithDefault performs one-off fontFace migration to PieTTY BBS Mono and preserves subsequent manual edits', () => {
+test('readValuesWithDefault keeps saved fonts and only replaces SymMingLiu', () => {
   const originalWindow = globalThis.window;
   try {
     const mockStorage = new MockLocalStorage();
     globalThis.window = { localStorage: mockStorage };
 
-    mockStorage.setItem(
-      PREF_STORAGE_KEY,
-      JSON.stringify({
-        values: {
-          enableAntiIdle: false,
-          fontFace: "MingLiu,SymMingLiu,'Noto Sans Mono CJK TC','PingFang TC',monospace",
-        },
-      })
-    );
+    updatePrefs({ fontFace: "MingLiu,SymMingLiu,'PingFang TC',monospace" });
+    const before = mockStorage.getItem(PREF_STORAGE_KEY);
+    for (let i = 0; i < 2; i++) {
+      const prefs = readValuesWithDefault();
+      assert.equal(prefs.fontFace, "MingLiu, 'PieTTY TWBBS Symbols', 'PingFang TC', monospace");
+      assert.equal(prefs.fontCjk, 'MingLiu');
+      assert.equal(prefs.fontSymbol, 'PieTTY TWBBS Symbols');
+    }
+    assert.equal(mockStorage.getItem(PREF_STORAGE_KEY), before, 'reading must not rewrite saved fonts');
 
-    const prefs = readValuesWithDefault();
-    assert.equal(
-      prefs.fontFace,
-      "'PieTTY BBS Mono', 'Microsoft JhengHei', 'Noto Sans Mono CJK TC', 'PingFang TC', MingLiu, monospace",
-    );
-    assert.equal(prefs.fontAscii, 'PieTTY BBS Mono');
-    assert.equal(prefs.fontSymbol, 'PieTTY BBS Mono');
-    assert.equal(prefs.fontCjk, '');
-    assert.equal(prefs.enableAntiIdle, true, 'co-running anti-idle migration must not be clobbered');
-    assert.equal(mockStorage.getItem(STORAGE_KEY_FONT_TWBBS_MIGRATION), '1');
+    // SymMingLiu listed first also drew the ASCII, which the symbol font cannot.
+    updatePrefs({ fontFace: "SymMingLiu, 'Heiti TC', monospace" });
+    assert.equal(readValuesWithDefault().fontAscii, 'PieTTY BBS Mono');
 
-    const saved = JSON.parse(mockStorage.getItem(PREF_STORAGE_KEY));
-    assert.equal(saved.values.fontFace, prefs.fontFace);
-    assert.equal(saved.values.enableAntiIdle, true);
-
-    // User manually switches back to MingLiu + SymMingLiu after migration -> must stay untouched
-    updatePrefs({ fontFace: 'MingLiu, SymMingLiu, monospace' });
-    const afterManual = readValuesWithDefault();
-    assert.equal(afterManual.fontFace, 'MingLiu, SymMingLiu, monospace');
+    writeValues({ ...readValuesWithDefault(), fontCjk: 'MingLiu', fontAscii: '', fontSymbol: 'none' });
+    const reloaded = readValuesWithDefault();
+    assert.equal(reloaded.fontCjk, 'MingLiu');
+    assert.equal(reloaded.fontAscii, '');
+    assert.equal(reloaded.fontSymbol, 'none');
   } finally {
     globalThis.window = originalWindow;
   }
@@ -745,7 +734,7 @@ test('normalizeFontWeight and readValuesWithDefault handle 200/300/400/600 weigh
     const slotted = readValuesWithDefault();
     assert.equal(slotted.fontCjk, 'Heiti TC');
     assert.equal(slotted.fontAscii, 'Menlo');
-    assert.equal(slotted.fontSymbol, 'Sarasa TWBBS');
+    assert.equal(slotted.fontSymbol, 'PieTTY TWBBS Symbols');
     assert.equal(slotted.fontFace.includes('Menlo'), true);
     assert.equal(slotted.fontFace.includes('Heiti TC'), true);
 
@@ -753,7 +742,7 @@ test('normalizeFontWeight and readValuesWithDefault handle 200/300/400/600 weigh
     updatePrefs({ fontAscii: 'SymMingLiu', fontSymbol: 'SymMingLiu' });
     const symFallback = readValuesWithDefault();
     assert.equal(symFallback.fontAscii, 'PieTTY BBS Mono');
-    assert.equal(symFallback.fontSymbol, 'PieTTY BBS Mono');
+    assert.equal(symFallback.fontSymbol, 'PieTTY TWBBS Symbols');
     assert.ok(symFallback.fontFace.includes('PieTTY BBS Mono'));
   } finally {
     globalThis.window = originalWindow;

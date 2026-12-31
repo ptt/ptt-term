@@ -6,3 +6,5 @@ dist/*
 !dist/.gitkeep
 
 sslversion/*
+
+src/fonts/sources/

@@ -5,8 +5,9 @@ import {
 } from "../plugins/media_previewer/image_preview_util.js";
 import {
   extractFontSlotsFromFontFace,
-  migrateLegacyFontFace,
+  replaceSymMingLiu,
   resolveFontStacks,
+  SYMBOL_FONT,
   SYMBOL_FONT_OPTIONS,
 } from "./font_util.js";
 
@@ -75,10 +76,10 @@ export const DEFAULT_PREFS = {
   lineHeight: 1.0,
   cursorStyle: 'blink',
   fontFitWindowWidth: false,
-  fontFace: "'PieTTY BBS Mono','Microsoft JhengHei','PingFang TC','Noto Sans Mono CJK TC','Noto Sans CJK TC',MingLiu,monospace",
+  fontFace: "'PieTTY BBS Mono','PieTTY TWBBS Symbols','Microsoft JhengHei','PingFang TC','Noto Sans Mono CJK TC','Noto Sans CJK TC',MingLiu,monospace",
   fontCjk: "",
   fontAscii: "PieTTY BBS Mono",
-  fontSymbol: "PieTTY BBS Mono",
+  fontSymbol: SYMBOL_FONT,
   fontWeight: 300,
   fontWeightMobile: 400,
   fontSize: 24,
@@ -96,15 +97,11 @@ export const normalizeFontWeight = (value, fallback = DEFAULT_PREFS.fontWeight) 
 };
 
 export const normalizeFontSymbol = (value) => {
-  if (typeof value === "string" && value.trim().toLowerCase() === "symmingliu") {
-    return "PieTTY BBS Mono";
-  }
   return SYMBOL_FONT_OPTIONS.includes(value) ? value : DEFAULT_PREFS.fontSymbol;
 };
 
 export const PREF_STORAGE_KEY = "pttchrome.pref.v1";
 export const STORAGE_KEY_ANTI_IDLE_RESET = "pttchrome.pref.anti_idle_reset.v1";
-export const STORAGE_KEY_FONT_TWBBS_MIGRATION = "pttchrome.pref.font_twbbs_migration.v1";
 
 export const isMobileEnvironment = () => {
   if (typeof window === "undefined" || typeof navigator === "undefined") return false;
@@ -404,23 +401,6 @@ export const readValuesWithDefault = () => {
           window.localStorage.setItem(STORAGE_KEY_ANTI_IDLE_RESET, "1");
         }
       } catch (e) {}
-      try {
-        const hasFontMigration = window.localStorage.getItem(STORAGE_KEY_FONT_TWBBS_MIGRATION);
-        if (!hasFontMigration) {
-          if (saved && typeof saved.fontFace === "string") {
-            const migratedFont = migrateLegacyFontFace(saved.fontFace);
-            if (migratedFont) {
-              prefs.fontFace = migratedFont;
-              saved.fontFace = migratedFont;
-              const latestRaw = window.localStorage.getItem(PREF_STORAGE_KEY);
-              const updatedObj = latestRaw ? JSON.parse(latestRaw) : { values: {} };
-              updatedObj.values = { ...(updatedObj.values || {}), fontFace: migratedFont };
-              window.localStorage.setItem(PREF_STORAGE_KEY, JSON.stringify(updatedObj));
-            }
-          }
-          window.localStorage.setItem(STORAGE_KEY_FONT_TWBBS_MIGRATION, "1");
-        }
-      } catch (e) {}
     }
     if (saved && saved.picPreviewTrustedDomains !== undefined) {
       prefs.picPreviewTrustedDomains = mergeTrustedDomainsWithNewDefaults(
@@ -466,6 +446,7 @@ export const readValuesWithDefault = () => {
       prefs.fontFace = resolveFontStacks(prefs).fontFace;
     } else if (saved && typeof saved.fontFace === 'string' && saved.fontFace.trim()) {
       const extracted = extractFontSlotsFromFontFace(prefs.fontFace);
+      prefs.fontFace = replaceSymMingLiu(prefs.fontFace);
       prefs.fontCjk = extracted.fontCjk;
       prefs.fontAscii = extracted.fontAscii;
       prefs.fontSymbol = extracted.fontSymbol;
@@ -619,7 +600,6 @@ export const writeValues = (values) => {
         })
       );
       window.localStorage.setItem(STORAGE_KEY_ANTI_IDLE_RESET, "1");
-      window.localStorage.setItem(STORAGE_KEY_FONT_TWBBS_MIGRATION, "1");
     }
   } catch (e) {}
   return values;
@@ -646,9 +626,6 @@ export const updatePrefs = (patch) => {
       }
       window.localStorage.setItem(PREF_STORAGE_KEY, JSON.stringify(obj));
       window.localStorage.setItem(STORAGE_KEY_ANTI_IDLE_RESET, "1");
-      if (nextPatch.fontFace !== undefined) {
-        window.localStorage.setItem(STORAGE_KEY_FONT_TWBBS_MIGRATION, "1");
-      }
       return obj.values;
     }
   } catch (e) {}

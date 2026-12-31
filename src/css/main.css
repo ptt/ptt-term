@@ -1,65 +1,90 @@
 @font-face {
   font-family: "PieTTY BBS Mono";
-  src: url("../fonts/pietty-bbs-mono-extralight.woff2") format("woff2");
+  src: url("../fonts/pietty-bbs-mono-ascii-extralight.woff2") format("woff2");
   font-weight: 100 299;
-  unicode-range: U+0020-007E, U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF,
-    U+FE30-FF9F, U+FFE0-FFE6;
+  unicode-range: U+0020-007E;
 }
 
 @font-face {
   font-family: "PieTTY BBS Mono";
-  src: url("../fonts/pietty-bbs-mono-light.woff2") format("woff2");
+  src: url("../fonts/pietty-bbs-mono-ascii-light.woff2") format("woff2");
   font-weight: 300 399;
-  unicode-range: U+0020-007E, U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF,
-    U+FE30-FF9F, U+FFE0-FFE6;
+  unicode-range: U+0020-007E;
 }
 
 @font-face {
   font-family: "PieTTY BBS Mono";
-  src: url("../fonts/pietty-bbs-mono.woff2") format("woff2");
+  src: url("../fonts/pietty-bbs-mono-ascii.woff2") format("woff2");
   font-weight: 400 599;
-  unicode-range: U+0020-007E, U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF,
-    U+FE30-FF9F, U+FFE0-FFE6;
+  unicode-range: U+0020-007E;
 }
 
 @font-face {
   font-family: "PieTTY BBS Mono";
-  src: url("../fonts/pietty-bbs-mono-semibold.woff2") format("woff2");
+  src: url("../fonts/pietty-bbs-mono-ascii-semibold.woff2") format("woff2");
   font-weight: 600 900;
-  unicode-range: U+0020-007E, U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF,
-    U+FE30-FF9F, U+FFE0-FFE6;
+  unicode-range: U+0020-007E;
+}
+
+/* Full-width letters and digits are left out so they match the CJK font. */
+@font-face {
+  font-family: "PieTTY TWBBS Symbols";
+  src: url("../fonts/pietty-twbbs-symbols-extralight.woff2") format("woff2");
+  font-weight: 100 299;
+  unicode-range: U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF, U+FE30-FF0F,
+    U+FF1A-FF20, U+FF3B-FF40, U+FF5B-FF9F, U+FFE0-FFE6;
+}
+
+@font-face {
+  font-family: "PieTTY TWBBS Symbols";
+  src: url("../fonts/pietty-twbbs-symbols-light.woff2") format("woff2");
+  font-weight: 300 399;
+  unicode-range: U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF, U+FE30-FF0F,
+    U+FF1A-FF20, U+FF3B-FF40, U+FF5B-FF9F, U+FFE0-FFE6;
+}
+
+@font-face {
+  font-family: "PieTTY TWBBS Symbols";
+  src: url("../fonts/pietty-twbbs-symbols.woff2") format("woff2");
+  font-weight: 400 599;
+  unicode-range: U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF, U+FE30-FF0F,
+    U+FF1A-FF20, U+FF3B-FF40, U+FF5B-FF9F, U+FFE0-FFE6;
+}
+
+@font-face {
+  font-family: "PieTTY TWBBS Symbols";
+  src: url("../fonts/pietty-twbbs-symbols-semibold.woff2") format("woff2");
+  font-weight: 600 900;
+  unicode-range: U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF, U+FE30-FF0F,
+    U+FF1A-FF20, U+FF3B-FF40, U+FF5B-FF9F, U+FFE0-FFE6;
 }
 
 @font-face {
   font-family: "Sarasa TWBBS";
   src: url("../fonts/sarasa-twbbs-extralight.woff2") format("woff2");
   font-weight: 100 299;
-  unicode-range: U+0020-007E, U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF,
-    U+FE30-FF9F, U+FFE0-FFE6;
+  unicode-range: U+0020-007E;
 }
 
 @font-face {
   font-family: "Sarasa TWBBS";
   src: url("../fonts/sarasa-twbbs-light.woff2") format("woff2");
   font-weight: 300 399;
-  unicode-range: U+0020-007E, U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF,
-    U+FE30-FF9F, U+FFE0-FFE6;
+  unicode-range: U+0020-007E;
 }
 
 @font-face {
   font-family: "Sarasa TWBBS";
   src: url("../fonts/sarasa-twbbs.woff2") format("woff2");
   font-weight: 400 599;
-  unicode-range: U+0020-007E, U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF,
-    U+FE30-FF9F, U+FFE0-FFE6;
+  unicode-range: U+0020-007E;
 }
 
 @font-face {
   font-family: "Sarasa TWBBS";
   src: url("../fonts/sarasa-twbbs-semibold.woff2") format("woff2");
   font-weight: 600 900;
-  unicode-range: U+0020-007E, U+00A1-04FF, U+2010-27BF, U+3000-303F, U+3200-33FF,
-    U+FE30-FF9F, U+FFE0-FFE6;
+  unicode-range: U+0020-007E;
 }
 
 #TermWindow {
@@ -134,6 +159,7 @@ img.hyperLinkPreview {
     --font-cjk,
     var(--font-face,
       "PieTTY BBS Mono",
+      "PieTTY TWBBS Symbols",
       "Microsoft JhengHei",
       "PingFang TC",
       "Noto Sans Mono CJK TC",
@@ -246,6 +272,7 @@ span[data-type="termline"],
     --font-cjk,
     var(--font-face,
       "PieTTY BBS Mono",
+      "PieTTY TWBBS Symbols",
       "Microsoft JhengHei",
       "PingFang TC",
       "Noto Sans Mono CJK TC",
@@ -280,6 +307,8 @@ span[data-type="termline"],
   height: var(--term-chh, 1em);
   line-height: var(--term-chh, 100%);
   vertical-align: top;
+  /* Joining glyphs reach past the cell on purpose; keep that out of other rows. */
+  overflow: hidden;
 }
 
 #easyReadingContent {

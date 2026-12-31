@@ -1,7 +1,11 @@
-PieTTY BBS Mono Regular, version 1.003
+PieTTY BBS Mono, version 1.003
+PieTTY TWBBS Symbols, version 1.000
 Combined and adapted for the PieTTY BBS terminal in 2026 (https://github.com/hungte/pietty).
 
-Inconsolata
+Copyright (c) 2026, priv@.
+Copyright (c) 2026, Hung-Te Lin (piaip, https://github.com/hungte).
+
+Inconsolata (PieTTY BBS Mono only)
 Copyright 2006 The Inconsolata Project Authors (https://github.com/cyrealtype/Inconsolata)
 
 Noto Serif CJK TC

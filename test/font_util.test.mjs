@@ -15,7 +15,7 @@ import {
   isBbsSymbolChar,
   resolveFontStacks,
   extractFontSlotsFromFontFace,
-  migrateLegacyFontFace,
+  replaceSymMingLiu,
   isFontAvailable,
   filterAvailableFonts,
   hasCjkGlyphs,
@@ -60,6 +60,39 @@ test("parseFontList handles empty or non-string inputs", () => {
   assert.deepEqual(parseFontList(null), []);
   assert.deepEqual(parseFontList(undefined), []);
   assert.deepEqual(parseFontList(123), []);
+});
+
+test("symbol font covers wide symbols but never ASCII or full-width letters", () => {
+  // Older symbol choices all become the shared symbol font.
+  for (const old of ["Sarasa TWBBS", "PieTTY BBS Mono", "SymMingLiu"]) {
+    assert.equal(
+      extractFontSlotsFromFontFace(`Consolas, '${old}', MingLiu`).fontSymbol,
+      "PieTTY TWBBS Symbols",
+    );
+  }
+  // Following the CJK font for ASCII must survive a round trip.
+  const stacks = resolveFontStacks({
+    fontCjk: "MingLiu",
+    fontAscii: "",
+    fontSymbol: "PieTTY TWBBS Symbols",
+  });
+  assert.equal(parseFontList(stacks.asciiFont)[0], "MingLiu");
+  assert.deepEqual(extractFontSlotsFromFontFace(stacks.fontFace), {
+    fontCjk: "MingLiu",
+    fontAscii: "",
+    fontSymbol: "PieTTY TWBBS Symbols",
+  });
+
+  const css = fs.readFileSync(path.resolve("src/css/main.css"), "utf-8");
+  const face = css.match(/@font-face \{\s*font-family: "PieTTY TWBBS Symbols"[^}]*\}/)[0];
+  const ranges = [...face.matchAll(/U\+([0-9A-F]+)-([0-9A-F]+)/g)].map((m) => [
+    parseInt(m[1], 16),
+    parseInt(m[2], 16),
+  ]);
+  const covered = (ch) =>
+    ranges.some(([lo, hi]) => ch.codePointAt(0) >= lo && ch.codePointAt(0) <= hi);
+  for (const ch of "─█■※×αⅣ℃，！：＜＿｛～￥") assert(covered(ch), ch);
+  for (const ch of "A~０９ＡＺａｚ中") assert(!covered(ch), ch);
 });
 
 test("serializeFontList quotes names with spaces and preserves existing quotes", () => {
@@ -228,40 +261,39 @@ test("resolveFontStacks, extractFontSlotsFromFontFace, and isBbsSymbolChar separ
   assert(PRESET_ASCII_FONTS.includes("Sarasa TWBBS"));
   assert(PRESET_ASCII_FONTS.includes("Menlo"));
   assert.deepEqual(SYMBOL_FONT_OPTIONS, [
-    "PieTTY BBS Mono",
-    "Sarasa TWBBS",
+    "PieTTY TWBBS Symbols",
     "none",
   ]);
 
-  // PieTTY BBS Mono symbol slot falls back directly to CJK without chaining Sarasa TWBBS
+  // The symbol slot falls back directly to CJK without chaining Sarasa TWBBS
   const piettyStacks = resolveFontStacks({
     fontCjk: "Heiti TC",
     fontAscii: "PieTTY BBS Mono",
-    fontSymbol: "PieTTY BBS Mono",
+    fontSymbol: "PieTTY TWBBS Symbols",
   });
   assert.equal(parseFontList(piettyStacks.asciiFont)[0], "PieTTY BBS Mono");
   assert(!parseFontList(piettyStacks.asciiFont).includes("Sarasa TWBBS"));
   assert.deepEqual(parseFontList(piettyStacks.symbolFont).slice(0, 2), [
-    "PieTTY BBS Mono",
+    "PieTTY TWBBS Symbols",
     "Heiti TC",
   ]);
   assert(!parseFontList(piettyStacks.symbolFont).includes("Sarasa TWBBS"));
   assert.deepEqual(
     extractFontSlotsFromFontFace(piettyStacks.fontFace),
-    { fontCjk: "Heiti TC", fontAscii: "PieTTY BBS Mono", fontSymbol: "PieTTY BBS Mono" },
+    { fontCjk: "Heiti TC", fontAscii: "PieTTY BBS Mono", fontSymbol: "PieTTY TWBBS Symbols" },
   );
 
   // Distinct CJK + ASCII + Symbol slots
   const stacks = resolveFontStacks({
     fontCjk: "Heiti TC",
     fontAscii: "Menlo",
-    fontSymbol: "Sarasa TWBBS",
+    fontSymbol: "PieTTY TWBBS Symbols",
   });
   assert.equal(parseFontList(stacks.cjkFont)[0], "Heiti TC");
   assert(!parseFontList(stacks.cjkFont).includes("Menlo"));
   assert(!parseFontList(stacks.cjkFont).includes("Sarasa TWBBS"));
   assert.equal(parseFontList(stacks.asciiFont)[0], "Menlo");
-  assert.equal(parseFontList(stacks.symbolFont)[0], "Sarasa TWBBS");
+  assert.equal(parseFontList(stacks.symbolFont)[0], "PieTTY TWBBS Symbols");
 
   // Follow CJK / none symbol
   const follow = resolveFontStacks({
@@ -277,19 +309,19 @@ test("resolveFontStacks, extractFontSlotsFromFontFace, and isBbsSymbolChar separ
     extractFontSlotsFromFontFace(
       "'Sarasa TWBBS', 'Microsoft JhengHei', 'PingFang TC', MingLiu, monospace",
     ),
-    { fontCjk: "", fontAscii: "Sarasa TWBBS", fontSymbol: "Sarasa TWBBS" },
+    { fontCjk: "", fontAscii: "Sarasa TWBBS", fontSymbol: "PieTTY TWBBS Symbols" },
   );
   assert.deepEqual(
     extractFontSlotsFromFontFace("Consolas, SymMingLiu, 'Heiti TC', monospace"),
-    { fontCjk: "Heiti TC", fontAscii: "Consolas", fontSymbol: "PieTTY BBS Mono" },
+    { fontCjk: "Heiti TC", fontAscii: "Consolas", fontSymbol: "PieTTY TWBBS Symbols" },
   );
   assert.deepEqual(
     extractFontSlotsFromFontFace("SymMingLiu, 'Heiti TC', monospace"),
-    { fontCjk: "Heiti TC", fontAscii: "PieTTY BBS Mono", fontSymbol: "PieTTY BBS Mono" },
+    { fontCjk: "Heiti TC", fontAscii: "PieTTY BBS Mono", fontSymbol: "PieTTY TWBBS Symbols" },
   );
   assert.deepEqual(
     extractFontSlotsFromFontFace("Consolas, 'PieTTY BBS Mono', 'Heiti TC', monospace"),
-    { fontCjk: "Heiti TC", fontAscii: "Consolas", fontSymbol: "PieTTY BBS Mono" },
+    { fontCjk: "Heiti TC", fontAscii: "Consolas", fontSymbol: "PieTTY TWBBS Symbols" },
   );
   assert.deepEqual(
     extractFontSlotsFromFontFace("'Heiti TC', monospace"),
@@ -731,10 +763,14 @@ test("Sarasa TWBBS and PieTTY BBS Mono bundled multi-weight webfonts are valid W
     "sarasa-twbbs-light.woff2",
     "sarasa-twbbs.woff2",
     "sarasa-twbbs-semibold.woff2",
-    "pietty-bbs-mono-extralight.woff2",
-    "pietty-bbs-mono-light.woff2",
-    "pietty-bbs-mono.woff2",
-    "pietty-bbs-mono-semibold.woff2",
+    "pietty-bbs-mono-ascii-extralight.woff2",
+    "pietty-bbs-mono-ascii-light.woff2",
+    "pietty-bbs-mono-ascii.woff2",
+    "pietty-bbs-mono-ascii-semibold.woff2",
+    "pietty-twbbs-symbols-extralight.woff2",
+    "pietty-twbbs-symbols-light.woff2",
+    "pietty-twbbs-symbols.woff2",
+    "pietty-twbbs-symbols-semibold.woff2",
   ];
   const licensePath = path.resolve("src/fonts/OFL-Sarasa.txt");
   const piettyLicensePath = path.resolve("src/fonts/OFL-PieTTY-BBS-Mono.txt");
@@ -758,13 +794,14 @@ test("Sarasa TWBBS and PieTTY BBS Mono bundled multi-weight webfonts are valid W
 
   const defaultList = parseFontList(DEFAULT_PREFS.fontFace);
   assert.equal(defaultList[0], "PieTTY BBS Mono");
-  assert.equal(defaultList[1], "Microsoft JhengHei");
-  assert.equal(defaultList[2], "PingFang TC");
+  assert.equal(defaultList[1], "PieTTY TWBBS Symbols");
+  assert.equal(defaultList[2], "Microsoft JhengHei");
+  assert.equal(defaultList[3], "PingFang TC");
   assert(!defaultList.includes("Sarasa TWBBS"));
   assert.deepEqual(defaultList.slice(-2), ["MingLiu", "monospace"]);
   assert(!defaultList.includes("PMingLiU"));
   assert.equal(DEFAULT_PREFS.fontAscii, "PieTTY BBS Mono");
-  assert.equal(DEFAULT_PREFS.fontSymbol, "PieTTY BBS Mono");
+  assert.equal(DEFAULT_PREFS.fontSymbol, "PieTTY TWBBS Symbols");
   assert.equal(DEFAULT_PREFS.fontCjk, "");
 
   assert.equal(getAsciiWidthRatio(DEFAULT_PREFS.fontFace, null), 0.5);
@@ -776,68 +813,24 @@ test("Sarasa TWBBS and PieTTY BBS Mono bundled multi-weight webfonts are valid W
   assert.equal(isBbsSymbolFont("Microsoft JhengHei"), false);
 });
 
-test("migrateLegacyFontFace migrates SymMingLiu and MingLiu/PMingLiU cleanly across platforms", () => {
-  const hasJhengHei = (name) => name === "Microsoft JhengHei";
-  const noJhengHei = () => false;
-
-  // 1. Windows old default (unpruned): SymMingLiu -> PieTTY BBS Mono, MingLiu -> JhengHei after it + MingLiu before monospace
+test("replaceSymMingLiu only swaps SymMingLiu and leaves other fonts alone", () => {
   assert.equal(
-    migrateLegacyFontFace(
-      "MingLiu,SymMingLiu,'Noto Sans Mono CJK TC','PingFang TC',monospace",
-      { checkFontAvailable: hasJhengHei },
-    ),
-    "'PieTTY BBS Mono', 'Microsoft JhengHei', 'Noto Sans Mono CJK TC', 'PingFang TC', MingLiu, monospace",
+    replaceSymMingLiu("MingLiu,SymMingLiu,'PingFang TC',monospace"),
+    "MingLiu, 'PieTTY TWBBS Symbols', 'PingFang TC', monospace",
   );
-
-  // 2. Windows pruned list with both PMingLiU and MingLiu (no SymMingLiu)
   assert.equal(
-    migrateLegacyFontFace("PMingLiU, MingLiu, monospace", {
-      checkFontAvailable: hasJhengHei,
-    }),
-    "'PieTTY BBS Mono', 'Microsoft JhengHei', PMingLiU, MingLiu, monospace",
+    replaceSymMingLiu("'PieTTY TWBBS Symbols', SymMingLiu, monospace"),
+    "'PieTTY TWBBS Symbols', monospace",
   );
-
-  // 3. macOS / Linux list (no JhengHei): SymMingLiu -> PieTTY BBS Mono, order preserved
   assert.equal(
-    migrateLegacyFontFace("SymMingLiu, 'PingFang TC', monospace", {
-      checkFontAvailable: noJhengHei,
-    }),
-    "'PieTTY BBS Mono', 'PingFang TC', monospace",
-  );
-
-  // 4. Custom user monospace ahead of SymMingLiu: keep custom font first, upgrade SymMingLiu
-  assert.equal(
-    migrateLegacyFontFace("Consolas, SymMingLiu, 'Microsoft JhengHei', monospace", {
-      checkFontAvailable: hasJhengHei,
-    }),
-    "Consolas, 'PieTTY BBS Mono', 'Microsoft JhengHei', monospace",
-  );
-
-  // 5. Custom user monospace ahead of MingLiu (no SymMingLiu): keep custom font first, replace MingLiu with JhengHei
-  assert.equal(
-    migrateLegacyFontFace("Consolas, MingLiu, monospace", {
-      checkFontAvailable: hasJhengHei,
-    }),
-    "Consolas, 'Microsoft JhengHei', MingLiu, monospace",
-  );
-
-  // 6. Custom font list without SymMingLiu or MingLiu: untouched (returns null)
-  assert.equal(
-    migrateLegacyFontFace("Iosevka, 'Noto Sans CJK TC', monospace", {
-      checkFontAvailable: hasJhengHei,
-    }),
-    null,
+    replaceSymMingLiu("PMingLiU,MingLiu,monospace"),
+    "PMingLiU,MingLiu,monospace",
   );
 });
 
-test("serializeFontList quotes names with spaces and preserves existing quotes", () => {
-  const list = [
-    "MingLiu",
-    "Noto Sans Mono CJK TC",
-    '"PingFang TC"',
-    "monospace",
-  ];
-  const expected =
-    "MingLiu, 'Noto Sans Mono CJK TC', \"PingFang TC\", monospace";
-  assert.equal(serializeFontList(list), expected);
+test("serializeFontList quotes names that are not CSS identifiers", () => {
+  assert.equal(
+    serializeFontList(["jf-openhuninn-2.1", "細明體", "MingLiu", "3270"]),
+    "'jf-openhuninn-2.1', 細明體, MingLiu, '3270'",
+  );
 });

@@ -460,7 +460,7 @@
     "message": "SemiBold"
   },
   "options_fontWeight_desc": {
-    "message": "Applies to PieTTY BBS Mono, Sarasa TWBBS, and multi-weight system fonts (e.g. Heiti TC / PingFang TC on macOS, Microsoft JhengHei on Windows)."
+    "message": "Applies to the bundled PieTTY and Sarasa fonts, and multi-weight system fonts (e.g. Heiti TC / PingFang TC on macOS, Microsoft JhengHei on Windows)."
   },
   "options_fontFaceAndPriority": {
     "message": "Font Face and Priority"

@@ -446,17 +446,18 @@ export class TermView extends EventEmitter {
       if (first) primaryNames.add(first.toLowerCase());
     }
     const bundled = [
-      ['pietty bbs mono', 'PieTTY BBS Mono'],
-      ['sarasa twbbs', 'Sarasa TWBBS'],
+      ['pietty bbs mono', 'PieTTY BBS Mono', 'A'],
+      ['sarasa twbbs', 'Sarasa TWBBS', 'A'],
+      ['pietty twbbs symbols', 'PieTTY TWBBS Symbols', '─'],
     ];
-    for (const [lower, family] of bundled) {
+    for (const [lower, family, sample] of bundled) {
       if (!primaryNames.has(lower)) continue;
       const key = `${lower}:${weight}`;
       if (!requested.has(key)) {
         requested.add(key);
         try {
           document.fonts
-            .load(`${weight} 16px "${family}"`, 'A')
+            .load(`${weight} 16px "${family}"`, sample)
             .then(() => {
               if (this.fontWeight === weight) {
                 this.redraw(true);

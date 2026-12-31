@@ -1533,6 +1533,11 @@ test('Issue #33 fixes: EasyReading inline image row expansion, image load progre
     mainCss.includes('span[data-type="termline"]'),
     'main.css must explicitly style span[data-type="termline"] with height var(--term-chh, auto)'
   );
+  assert.match(
+    mainCss,
+    /\n\.term-bbs-sym \{[^}]*overflow: hidden;/,
+    'joining glyphs reach past the cell and must be clipped to their row'
+  );
   const bgRule = mainCss.match(/:is\(\s*\.b1,[^{]*\{[^}]*\}/)?.[0] || '';
   assert.ok(
     bgRule.includes('.b15') && bgRule.includes('display: inline-block') && bgRule.includes('height: var(--term-chh'),

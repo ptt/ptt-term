@@ -163,11 +163,9 @@ export const PRESET_ASCII_FONTS = [
   "monospace",
 ];
 
-export const SYMBOL_FONT_OPTIONS = [
-  "PieTTY BBS Mono",
-  "Sarasa TWBBS",
-  "none",
-];
+export const SYMBOL_FONT = "PieTTY TWBBS Symbols";
+
+export const SYMBOL_FONT_OPTIONS = [SYMBOL_FONT, "none"];
 
 export const WELL_KNOWN_ZH_TW_FONT_NAMES = {
   // Windows built-in
@@ -371,6 +369,7 @@ export const PRESET_FONTS = [
 export const BBS_SYMBOL_FONTS = new Set([
   "sarasa twbbs",
   "pietty bbs mono",
+  SYMBOL_FONT.toLowerCase(),
 ]);
 
 export function isBbsSymbolFont(fontName) {
@@ -380,7 +379,7 @@ export function isBbsSymbolFont(fontName) {
 
 /**
  * Returns true if a Unicode code point (of a wide/DBCS character) belongs to
- * the Taiwan BBS symbol ranges covered by Sarasa TWBBS / PieTTY BBS Mono.
+ * the Taiwan BBS symbol ranges covered by PieTTY TWBBS Symbols.
  */
 export function isBbsSymbolCodePoint(cp) {
   return (
@@ -443,14 +442,14 @@ function dedupeFontStack(list) {
 export function resolveFontStacks({
   fontCjk = "",
   fontAscii = "PieTTY BBS Mono",
-  fontSymbol = "PieTTY BBS Mono",
+  fontSymbol = SYMBOL_FONT,
   nav,
 } = {}) {
   const cjk = (fontCjk || "").trim();
   const ascii = (fontAscii || "").trim();
   const sym = SYMBOL_FONT_OPTIONS.includes(fontSymbol)
     ? fontSymbol
-    : "PieTTY BBS Mono";
+    : SYMBOL_FONT;
 
   const cjkList = dedupeFontStack([cjk, ...getDefaultCjkFallback(nav)]);
   const asciiList = ascii ? dedupeFontStack([ascii, ...cjkList]) : cjkList;
@@ -480,24 +479,17 @@ export function extractFontSlotsFromFontFace(fontFace) {
     return {
       fontCjk: "",
       fontAscii: "PieTTY BBS Mono",
-      fontSymbol: "PieTTY BBS Mono",
+      fontSymbol: SYMBOL_FONT,
     };
   }
 
-  let fontSymbol = "none";
-  for (const f of list) {
-    const lower = f.toLowerCase();
-    if (lower === "sarasa twbbs") {
-      fontSymbol = "Sarasa TWBBS";
-      break;
-    }
-    if (lower === "pietty bbs mono" || lower === "symmingliu") {
-      fontSymbol = "PieTTY BBS Mono";
-      break;
-    }
-  }
+  const fontSymbol = list.some(
+    (f) => isBbsSymbolFont(f) || f.toLowerCase() === "symmingliu",
+  )
+    ? SYMBOL_FONT
+    : "none";
 
-  const first = list[0];
+  const first = list.find((f) => f !== SYMBOL_FONT) || "";
   const firstLower = first.toLowerCase();
   const fontAscii =
     firstLower === "symmingliu"
@@ -536,114 +528,17 @@ export function extractFontSlotsFromFontFace(fontFace) {
   return { fontCjk, fontAscii, fontSymbol };
 }
 
-const LEGACY_MINGLIU_FONTS = new Set([
-  "mingliu",
-  "pmingliu",
-  "細明體",
-  "新細明體",
-]);
-
-/**
- * One-off migration from legacy SymMingLiu / MingLiu / PMingLiU font stacks
- * to PieTTY BBS Mono / Sarasa TWBBS + Microsoft JhengHei (when available).
- * Returns null if no change is needed.
- */
-export function migrateLegacyFontFace(
-  fontFace,
-  { checkFontAvailable = isFontAvailable } = {},
-) {
-  if (!fontFace || typeof fontFace !== "string") {
-    return null;
-  }
+/** SymMingLiu is no longer bundled; the symbol font takes its place. */
+export function replaceSymMingLiu(fontFace) {
   const list = parseFontList(fontFace);
-  if (list.length === 0) {
-    return null;
-  }
-
-  const hasSym = list.some((f) => f.toLowerCase() === "symmingliu");
-  const hasMing = list.some((f) => LEGACY_MINGLIU_FONTS.has(f.toLowerCase()));
-  if (!hasSym && !hasMing) {
-    return null;
-  }
-
-  const hasJhengHei = hasMing && Boolean(checkFontAvailable("Microsoft JhengHei"));
-  let changed = false;
-  const result = [];
-  const seen = new Set();
-  const movedMing = [];
-  let firstMingResultIdx = -1;
-  const mingWasFirst = LEGACY_MINGLIU_FONTS.has(list[0].toLowerCase());
-
-  const pushUnique = (name) => {
-    const key = name.toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
-      result.push(name);
-    }
-  };
-
-  for (const font of list) {
-    const lower = font.toLowerCase();
-    if (lower === "symmingliu") {
-      pushUnique("PieTTY BBS Mono");
-      changed = true;
-    } else if (hasJhengHei && LEGACY_MINGLIU_FONTS.has(lower)) {
-      if (firstMingResultIdx === -1) {
-        firstMingResultIdx = result.length;
-      }
-      if (!movedMing.some((m) => m.toLowerCase() === lower)) {
-        movedMing.push(font);
-      }
-      changed = true;
-    } else {
-      pushUnique(font);
-    }
-  }
-
-  if (!changed) {
-    return null;
-  }
-
-  if (hasJhengHei) {
-    const existingJhIdx = result.findIndex(
-      (f) => f.toLowerCase() === "microsoft jhenghei",
-    );
-    if (existingJhIdx !== -1) {
-      result.splice(existingJhIdx, 1);
-      if (existingJhIdx < firstMingResultIdx) {
-        firstMingResultIdx--;
-      }
-    }
-
-    if (seen.has("pietty bbs mono")) {
-      const piettyIdx = result.findIndex(
-        (f) => f.toLowerCase() === "pietty bbs mono",
-      );
-      result.splice(piettyIdx + 1, 0, "Microsoft JhengHei");
-    } else if (seen.has("sarasa twbbs")) {
-      const sarasaIdx = result.findIndex(
-        (f) => f.toLowerCase() === "sarasa twbbs",
-      );
-      result.splice(sarasaIdx + 1, 0, "Microsoft JhengHei");
-    } else if (mingWasFirst) {
-      // Avoid leaving proportional Microsoft JhengHei at index 0 with no monospace ahead of it
-      result.unshift("PieTTY BBS Mono", "Microsoft JhengHei");
-      seen.add("pietty bbs mono");
-    } else {
-      // Custom non-MingLiu font precedes MingLiu (e.g. Consolas, MingLiu): replace in-place
-      const insertAt = firstMingResultIdx >= 0 ? firstMingResultIdx : 0;
-      result.splice(insertAt, 0, "Microsoft JhengHei");
-    }
-    seen.add("microsoft jhenghei");
-
-    // Keep legacy MingLiu/PMingLiU right before monospace as CJK fallback
-    const monoIdx = result.findIndex((f) => f.toLowerCase() === "monospace");
-    const insertAt = monoIdx !== -1 ? monoIdx : result.length;
-    result.splice(insertAt, 0, ...movedMing);
-  }
-
-  const migrated = serializeFontList(result);
-  return migrated !== fontFace ? migrated : null;
+  if (!list.some((f) => f.toLowerCase() === "symmingliu")) return fontFace;
+  return serializeFontList(
+    dedupeFontStack(
+      list.map((f) =>
+        f.toLowerCase() === "symmingliu" ? SYMBOL_FONT : f,
+      ),
+    ),
+  );
 }
 
 /**
@@ -673,6 +568,7 @@ export function isFontAvailable(fontName, customCanvas) {
       "fantasy",
       "sarasa twbbs",
       "pietty bbs mono",
+      SYMBOL_FONT.toLowerCase(),
     ].includes(lower)
   ) {
     return true;
@@ -1345,7 +1241,8 @@ export function getAsciiWidthRatio(fontFace, customCanvas) {
     }
   }
 
-  const fonts = parseFontList(fontFace);
+  // The symbol font has no ASCII to measure.
+  const fonts = parseFontList(fontFace).filter((f) => f !== SYMBOL_FONT);
   for (const f of fonts) {
     if (
       typeof document !== "undefined" &&

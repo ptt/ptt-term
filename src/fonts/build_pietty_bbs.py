@@ -1,4 +1,12 @@
-"""Build PieTTY BBS Serif, Mono or Sans Regular from the 512-codepoint BBS repertoire."""
+"""Build PieTTY BBS Serif, Mono or Sans from the 512-codepoint BBS repertoire.
+
+ptt-term uses the four Mono weights. Put the upstream fonts listed in README.md
+in one directory, then run:
+    python3 build_pietty_bbs.py --mono-weights --sources-dir ./sources
+    python3 build_pietty_symbols.py
+
+The other families need the extra inputs of the PieTTY project.
+"""
 # Contributed by priv@.
 from argparse import ArgumentParser
 from collections import Counter
@@ -17,6 +25,8 @@ from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
+
+from build_sarasa_twbbs import ASCII_RANGES, BIG5_RANGES, expand_ranges
 
 ROOT = Path(__file__).resolve().parent
 CJK = Path("/usr/share/fonts/opentype/noto")
@@ -39,6 +49,9 @@ MONO_LEGACY_VERSION = "1.002"
 MONO_LEGACY_FILENAME = "PieTTY-BBS-Mono-Regular-1.002.ttf"
 MONO_TABLE_VERSION = "1.003"
 MONO_TABLE_FILENAME = "PieTTY-BBS-Mono-Regular-1.003.ttf"
+MONO_LICENSE = "OFL-PieTTY-BBS-Mono.txt"
+MONO_WEIGHTS = (("ExtraLight", 200, "-extralight"), ("Light", 300, "-light"),
+                ("Regular", 400, ""), ("SemiBold", 600, "-semibold"))
 SANS_FAMILY = "PieTTY BBS Sans"
 SANS_VERSION = "1.000"
 SANS_FILENAME = f"PieTTY-BBS-Sans-Regular-{SANS_VERSION}.ttf"
@@ -51,6 +64,8 @@ SANS2_SOURCES = {"sans": SANS_CJK_SOURCE, "mono": SOURCES["mono"], "math": SOURC
 SANS_SOURCES = {"ascii": SOURCES["ascii"], **SANS2_SOURCES}
 SQUARE_UNITS = range(0x338E, 0x33D6)
 FULLWIDTH_LATIN = (*range(0xFF21, 0xFF3B), *range(0xFF41, 0xFF5B))
+AUTHORS = ("Copyright (c) 2026, priv@.\n"
+           "Copyright (c) 2026, Hung-Te Lin (piaip, https://github.com/hungte).")
 UPM = 1000
 ASCENT = 800
 DESCENT = ASCENT - UPM
@@ -70,7 +85,32 @@ MONO_BASELINE_OUTLINE_SOURCES = {0x00AF: 0xFFE3, 0x02CD: FULLWIDTH_LOW_LINE}
 MONO_BASELINE_SYMBOLS = SOURCE_X_SYMBOLS.union(MONO_BASELINE_OUTLINE_SOURCES, {FULLWIDTH_LOW_LINE})
 
 
+# OS/2 values that font menus and matching rely on.
+FS_REGULAR = 1 << 6
+FS_USE_TYPO_METRICS = 1 << 7
+CODEPAGE_LATIN1 = 1 << 0
+CODEPAGE_BIG5 = 1 << 20
+PANOSE_WEIGHTS = {200: 3, 300: 4, 400: 5, 600: 7}
+
+
+def is_adjoining(cp):
+    return 0x2500 <= cp <= 0x259F or 0x25E2 <= cp <= 0x25E5
+
+
+def mono_sources(directory, style):
+    """The rules and the Noto Sans fallbacks keep the Regular weight."""
+    return {
+        "ascii": (directory / f"Inconsolata-{style}.ttf", -1),
+        "serif": (directory / f"NotoSerifCJKtc-{style}.otf", -1),
+        "rules": (directory / "NotoSerifCJKtc-Regular.otf", -1),
+        "mono": (directory / "NotoSansMono-Regular.ttf", -1),
+        "math": (directory / "NotoSansMath-Regular.ttf", -1),
+    }
+
+
 def codepoints():
+    if not (ROOT / "bbs-symbols-80x24.txt").exists():
+        return sorted([*expand_ranges(ASCII_RANGES + BIG5_RANGES), OVERLINE])
     text = (ROOT / "bbs-symbols-80x24.txt").read_text(encoding="utf-8")
     chars = sorted(set(map(ord, text)) - {LINE_FEED})
     if chr(LINE_FEED) not in text or len(chars) != 511 or chars[:95] != list(range(32, 127)):
@@ -335,8 +375,8 @@ def write_adjustments(path, dest, rows, x_height, family, version, protected_uni
 
 
 def build(dest, mono=False, mono_version=MONO_TABLE_VERSION, report_path=None, *,
-          sans=False, sans2=False, serif=False, baseline_reference=False):
-    sources = SOURCES
+          sans=False, sans2=False, serif=False, baseline_reference=False,
+          sources=SOURCES, style="Regular", weight=400):
     cjk = "serif"
     sans = sans or sans2
     if sans:
@@ -353,7 +393,7 @@ def build(dest, mono=False, mono_version=MONO_TABLE_VERSION, report_path=None, *
         family, version = FAMILY, VERSION
     if baseline_reference:
         version = SERIF_PREVIOUS_VERSION if serif else SANS2_PREVIOUS_VERSION
-    postscript_name = family.replace(" ", "") + "-Regular"
+    postscript_name = f"{family.replace(' ', '')}-{style}"
     chars = codepoints()
     fonts = {k: TTFont(p, fontNumber=i) for k, (p, i) in sources.items()}
     cjk_name = fonts[cjk]["name"].getDebugName(1)
@@ -375,6 +415,8 @@ def build(dest, mono=False, mono_version=MONO_TABLE_VERSION, report_path=None, *
                 ref = outline(reference, ref_set, ref_cmap[cp], UPM // 2)
                 punctuation_bounds[cp] = (ref.yMin, ref.yMax)
     selected = sources_for(chars, cmaps, cjk)
+    if "rules" in sources:
+        selected.update({cp: "rules" for cp in chars if is_adjoining(cp)})
     preserve_baseline = serif or sans or (mono and version == MONO_TABLE_VERSION)
     outline_sources = dict(MONO_OUTLINE_SOURCES) if mono or preserve_baseline else {}
     if preserve_baseline:
@@ -407,8 +449,7 @@ def build(dest, mono=False, mono_version=MONO_TABLE_VERSION, report_path=None, *
         glyph = outline(fonts[key], sets[key], cmaps[key][outline_cp], centring_width, cp == OVERLINE)
         # Translate adjoining box, block and triangle outlines together.
         # Their CJK source cell runs from -120 to 880 at 1000 units per em.
-        adjoining = 0x2500 <= cp <= 0x259F or 0x25E2 <= cp <= 0x25E5
-        offset_y = DESCENT + 120 if adjoining else 0
+        offset_y = DESCENT + 120 if is_adjoining(cp) else 0
         if (mono or preserve_baseline) and cp in CENTERED_TONE_MARKS:
             offset_y = round((ASCENT + DESCENT - glyph.yMin - glyph.yMax) / 2)
         elif preserve_baseline and outline_cp == FULLWIDTH_LOW_LINE:
@@ -468,8 +509,10 @@ def build(dest, mono=False, mono_version=MONO_TABLE_VERSION, report_path=None, *
     fb.setupGlyf(glyphs)
     fb.setupHorizontalMetrics(metrics)
     fb.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT, lineGap=0)
-    fb.setupOS2(sTypoAscender=ASCENT, sTypoDescender=DESCENT, sTypoLineGap=0,
-                usWinAscent=ASCENT, usWinDescent=-DESCENT, fsType=0, usWeightClass=400,
+    fb.setupOS2(version=4, fsSelection=FS_REGULAR | FS_USE_TYPO_METRICS,
+                ulCodePageRange1=CODEPAGE_LATIN1 | CODEPAGE_BIG5, ulCodePageRange2=0,
+                sTypoAscender=ASCENT, sTypoDescender=DESCENT, sTypoLineGap=0,
+                usWinAscent=ASCENT, usWinDescent=-DESCENT, fsType=0, usWeightClass=weight,
                 sxHeight=glyphs[cmap[ord("x")]].yMax, sCapHeight=glyphs[cmap[ord("H")]].yMax)
     if serif:
         license_file = f"PieTTY-BBS-Serif-{version}-OFL.txt"
@@ -477,13 +520,16 @@ def build(dest, mono=False, mono_version=MONO_TABLE_VERSION, report_path=None, *
         license_file = "PieTTY-BBS-Sans-2-OFL.txt"
     else:
         license_file = "PieTTY-BBS-Sans-OFL.txt" if sans else "PieTTY-BBS-Serif-OFL.txt"
-    notice = (ROOT / license_file).read_text(encoding="utf-8")
+    if "rules" in sources:
+        notice = (ROOT / MONO_LICENSE).read_text(encoding="utf-8").partition("\n-----")[0].rstrip()
+    else:
+        notice = (ROOT / license_file).read_text(encoding="utf-8")
     if sans2 and baseline_reference:
         notice = notice.replace(f"Regular, version {SANS2_VERSION}", f"Regular, version {version}", 1)
     if mono:
         notice = notice.replace(f"{FAMILY} Regular, version {VERSION}",
                                 f"{family} Regular, version {version}", 1)
-    credits = "\n".join(dict.fromkeys(f["name"].getDebugName(0) for f in fonts.values()))
+    credits = "\n".join([AUTHORS, *dict.fromkeys(f["name"].getDebugName(0) for f in fonts.values())])
     ascii_name = fonts[ascii_source]["name"].getDebugName(1)
     description = {
         "en": f"BBS terminal supplement with 512 Unicode codepoints, including line feed. ASCII from {ascii_name}, symbols from {cjk_name}, and additional glyphs from Noto Sans Mono and Noto Sans Math. One-em line metrics and a zero-advance combining overline.",
@@ -494,17 +540,22 @@ def build(dest, mono=False, mono_version=MONO_TABLE_VERSION, report_path=None, *
         # The archived Inconsolata-based Serif also used version 1.001.
         unique_id += ";NotoTC"
     fb.setupNameTable({
-        "familyName": family, "styleName": "Regular", "fullName": family + " Regular",
+        # Windows groups at most four styles under one family name.
+        "familyName": family if style == "Regular" else f"{family} {style}",
+        "styleName": "Regular", "fullName": f"{family} {style}",
         "psName": postscript_name, "uniqueFontIdentifier": unique_id,
-        "version": f"Version {version}", "typographicFamily": family, "typographicSubfamily": "Regular",
+        "version": f"Version {version}", "typographicFamily": family, "typographicSubfamily": style,
         "copyright": credits, "description": description, "licenseDescription": notice,
         "licenseInfoURL": "https://openfontlicense.org/open-font-license-official-text/",
     }, mac=False)
-    fb.setupPost(isFixedPitch=int(preserve_baseline))
+    fb.setupPost(isFixedPitch=int(preserve_baseline), underlinePosition=-100, underlineThickness=50)
     if preserve_baseline:
         panose = fb.font["OS/2"].panose
         panose.bFamilyType = 2  # Latin Text
         panose.bProportion = 9  # Monospaced
+        panose.bWeight = PANOSE_WEIGHTS[weight]
+        # Terminals take the cell width from here; the mean of both widths is useless.
+        fb.font["OS/2"].xAvgCharWidth = UPM // 2
     fb.setupMaxp()
     mark_name = cmap[OVERLINE]
     mark = glyphs[mark_name]
@@ -526,6 +577,7 @@ def build(dest, mono=False, mono_version=MONO_TABLE_VERSION, report_path=None, *
     fb.font.recalcTimestamp = False
     fb.font["head"].created = fb.font["head"].modified = 3850070400
     fb.font["head"].fontRevision = float(version)
+    fb.font.flavor = "woff2" if Path(dest).suffix == ".woff2" else None
     fb.save(dest)
     if report_path:
         write_adjustments(report_path, dest, rows, x_height, family, version, protected_units)
@@ -541,6 +593,11 @@ if __name__ == "__main__":
                           help=f"build PieTTY BBS Mono (default {MONO_TABLE_VERSION})")
     families.add_argument("--sans", action="store_true", help=f"build {SANS_FAMILY} {SANS_VERSION}")
     families.add_argument("--sans-2", action="store_true", help=f"build {SANS2_FAMILY} {SANS2_VERSION}")
+    families.add_argument("--mono-weights", action="store_true",
+                          help=f"build all four {MONO_FAMILY} {MONO_TABLE_VERSION} weights")
+    cli.add_argument("--sources-dir", type=Path, default=ROOT / "sources", help="upstream fonts for --mono-weights")
+    cli.add_argument("--out-dir", type=Path, default=ROOT, help="output directory for --mono-weights")
+    cli.add_argument("--format", choices=("woff2", "ttf"), default="woff2", help="output format for --mono-weights")
     cli.add_argument("--output", type=Path)
     cli.add_argument("--previous-version", "--baseline-reference", dest="baseline_reference", action="store_true",
                      help="rebuild Sans 2.000 or Serif 1.00 for the historical specimens")
@@ -550,6 +607,12 @@ if __name__ == "__main__":
         cli.error("--previous-version requires --output and either --serif or --sans-2")
     if args.adjustments and not (args.serif or args.sans or args.sans_2 or args.mono == MONO_TABLE_VERSION):
         cli.error(f"--adjustments requires --mono {MONO_TABLE_VERSION}, --serif, --sans or --sans-2")
+    if args.mono_weights:
+        args.out_dir.mkdir(parents=True, exist_ok=True)
+        for style, weight, suffix in MONO_WEIGHTS:
+            build(args.out_dir / f"pietty-bbs-mono{suffix}.{args.format}", mono=True,
+                  sources=mono_sources(args.sources_dir, style), style=style, weight=weight)
+        raise SystemExit
     names = {None: FILENAME, MONO_LEGACY_VERSION: MONO_LEGACY_FILENAME, MONO_TABLE_VERSION: MONO_TABLE_FILENAME}
     filename = SANS_FILENAME if args.sans else names[args.mono]
     if args.sans_2:

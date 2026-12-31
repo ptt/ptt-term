@@ -2,11 +2,12 @@
 # Author: Hung-Te Lin (piaip, https://github.com/hungte/)
 """Build Sarasa TWBBS multi-weight WOFF2/TTF fonts from Sarasa Mono TC.
 
-Default mode builds the standard 510-codepoint Taiwan BBS repertoire (95 ASCII
-+ 415 Big5 BBS symbols, matching PieTTY BBS Mono). Pass --full (or -full) to
-include the additional 570 UAO 2.50 / UTF-8 symbols (1,080 total).
+Default mode builds the 95 half-width ASCII glyphs that ptt-term uses; symbols
+come from PieTTY TWBBS Symbols there. Pass --full (or -full) for a stand-alone
+font, sarasa-twbbs-full*, that adds 415 Big5 and 570 UAO 2.50 / UTF-8 symbols
+(1,080 total).
 
-Requires: Python 3.9+, fonttools (and brotli for WOFF2 output).
+Requires: Python 3.9+, fonttools and brotli.
 
 Examples:
     python3 build_sarasa_twbbs.py --sources-dir ./sarasa --out-dir ./out
@@ -16,6 +17,7 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import math
 from pathlib import Path
 
 from fontTools.misc.roundTools import otRound
@@ -24,7 +26,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables import ttProgram
-from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
+from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates, flagOverlapSimple
 
 FAMILY = "Sarasa TWBBS"
 VERSION = "1.0.44"
@@ -40,9 +42,11 @@ WEIGHT_PRESETS = (
     ("SarasaMonoTC-SemiBold.ttf", "sarasa-twbbs-semibold", "SemiBold", 600),
 )
 
-# Standard 510-codepoint Taiwan BBS repertoire (ASCII + Big5 symbols)
-BASE_RANGES = (
-    (0x0020, 0x007E), (0x00A2, 0x00A3), (0x00A5, 0x00A5), (0x00A7, 0x00A8),
+ASCII_RANGES = ((0x0020, 0x007E),)
+
+# 415 Big5 BBS symbols (--full)
+BIG5_RANGES = (
+    (0x00A2, 0x00A3), (0x00A5, 0x00A5), (0x00A7, 0x00A8),
     (0x00AF, 0x00B1), (0x00B4, 0x00B5), (0x00B7, 0x00B8), (0x00D7, 0x00D7),
     (0x00F7, 0x00F7), (0x02C7, 0x02C7), (0x02C9, 0x02CB), (0x02CD, 0x02CD),
     (0x02D9, 0x02D9), (0x0391, 0x03A1), (0x03A3, 0x03A9), (0x03B1, 0x03C1),
@@ -163,7 +167,7 @@ def expand_ranges(ranges) -> list[int]:
 
 
 def get_repertoire(full: bool) -> tuple[list[int], set[int]]:
-    ranges = BASE_RANGES + EXTRA_RANGES if full else BASE_RANGES
+    ranges = ASCII_RANGES + BIG5_RANGES + EXTRA_RANGES if full else ASCII_RANGES
     cps = expand_ranges(ranges)
     wide = {cp for cp in cps if cp > 0x7E and cp not in NARROW_EXTRA}
     return cps, wide
@@ -328,6 +332,150 @@ def scale_hollow_pair(c0, c1, target_w: float, target_h: float, target_cx: float
     ]
 
 
+# Sarasa draws these at half width; redraw them at PieTTY BBS Mono size.
+WIDE_MATH_CPS = frozenset(map(ord, "×÷±≦≧≠≡∩∪⊕⊙⊥∠∟⊿∴∵♀♁♂"))
+
+
+def circle_contour(cx: float, cy: float, r: float, hole: bool = False):
+    """Circle of 8 quadratic segments; holes run counter-clockwise."""
+    k = r / math.cos(math.pi / 8)
+    pts = []
+    for i in range(8):
+        a = math.pi / 4 * i
+        b = a + math.pi / 8
+        pts.append((cx + r * math.sin(a), cy + r * math.cos(a), True))
+        pts.append((cx + k * math.sin(b), cy + k * math.cos(b), False))
+    return pts[::-1] if hole else pts
+
+
+def ring_contours(cx: float, cy: float, r: float, t: float):
+    return [circle_contour(cx, cy, r), circle_contour(cx, cy, r - t, hole=True)]
+
+
+def clockwise(points):
+    area = sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1]))
+    return [(x, y, True) for x, y in (points if area < 0 else points[::-1])]
+
+
+def stroke_contour(points, t: float):
+    """Outline an open polyline with butt ends and mitred corners."""
+    normals = []
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        length = math.hypot(x1 - x0, y1 - y0)
+        normals.append(((y0 - y1) / length, (x1 - x0) / length))
+    left, right = [], []
+    for i, (x, y) in enumerate(points):
+        n0 = normals[max(i - 1, 0)]
+        n1 = normals[min(i, len(normals) - 1)]
+        k = t / 2 / (1 + n0[0] * n1[0] + n0[1] * n1[1])
+        dx, dy = (n0[0] + n1[0]) * k, (n0[1] + n1[1]) * k
+        left.append((x + dx, y + dy))
+        right.append((x - dx, y - dy))
+    return clockwise(left + right[::-1])
+
+
+def plus_contour(cx: float, cy: float, rx: float, ry: float, t: float):
+    h = t / 2
+    return clockwise([
+        (cx - rx, cy - h), (cx - h, cy - h), (cx - h, cy - ry), (cx + h, cy - ry),
+        (cx + h, cy - h), (cx + rx, cy - h), (cx + rx, cy + h), (cx + h, cy + h),
+        (cx + h, cy + ry), (cx - h, cy + ry), (cx - h, cy + h), (cx - rx, cy + h),
+    ])
+
+
+def arch_contour(cx: float, x0: float, y0: float, y1: float, t: float):
+    """∩ from (x0, y0) up to y1."""
+    r = cx - x0
+    top = y1 - r
+    arc = circle_contour(cx, top, r)
+    outer = arc[12:] + arc[:5]  # left, over the top, to the right
+    inner_arc = circle_contour(cx, top, r - t)
+    inner = (inner_arc[12:] + inner_arc[:5])[::-1]
+    x1 = 2 * cx - x0
+    return [(x0, y0, True)] + outer + [(x1, y0, True), (x1 - t, y0, True)] + inner + [(x0 + t, y0, True)]
+
+
+def flip_x(contours):
+    return [[(1000 - x, y, on) for x, y, on in c][::-1] for c in contours]
+
+
+def flip_y(contours, cy: float):
+    return [[(x, 2 * cy - y, on) for x, y, on in c][::-1] for c in contours]
+
+
+def build_wide_math(cp: int, t: float, dot: float):
+    """t: stroke width, dot: dot diameter, both taken from the source weight."""
+    ch = chr(cp)
+    cy = 375  # centre of ＋ and －
+    h = t / 2
+
+    def bar(y, x0=130, x1=870):
+        return rect_contour(x0, y - h, x1, y + h)
+
+    if ch == "×":
+        r = 306 - h / math.sqrt(2)
+        a = plus_contour(0, 0, r * math.sqrt(2) + h / 2, r * math.sqrt(2) + h / 2, t)
+        c = math.sqrt(0.5)
+        return [[(500 + (x - y) * c, cy + (x + y) * c, on) for x, y, on in a]]
+    if ch == "÷":
+        return [bar(cy), circle_contour(500, cy + 270, dot / 2), circle_contour(500, cy - 270, dot / 2)]
+    if ch == "±":
+        return [plus_contour(500, 465, 370, 325, t), bar(17 + h)]
+    if ch == "≦":
+        # 2.8 = 1 / sin(half the apex angle): keeps the mitred tip at x=115.
+        return [stroke_contour([(865, 770), (115 + h * 2.8, 500), (865, 230)], t), bar(95), bar(-50)]
+    if ch == "≧":
+        return flip_x(build_wide_math(ord("≦"), t, dot))
+    if ch == "≡":
+        return [bar(cy + 180, 150, 850), bar(cy, 150, 850), bar(cy - 180, 150, 850)]
+    if ch == "≠":
+        return [bar(cy + 95, 150, 850), bar(cy - 95, 150, 850), stroke_contour([(340, 40), (660, 710)], t)]
+    if ch == "∩":
+        return [arch_contour(500, 185, 15, 745, t)]
+    if ch == "∪":
+        return flip_y(build_wide_math(ord("∩"), t, dot), 380)
+    if ch == "⊕":
+        return ring_contours(500, 380, 370, t) + [plus_contour(500, 380, 370 - h, 370 - h, t)]
+    if ch == "⊙":
+        return ring_contours(500, 380, 370, t) + [circle_contour(500, 380, dot / 2)]
+    if ch == "⊥":
+        return [rect_contour(500 - h, 30 + h, 500 + h, 720), rect_contour(100, 30, 900, 30 + t)]
+    if ch == "∠":
+        return [stroke_contour([(810, 720), (90 + h * 2.3, 30 + h), (900, 30 + h)], t)]
+    if ch == "∟":
+        return [stroke_contour([(150 + h, 750), (150 + h, 25 + h), (875, 25 + h)], t)]
+    if ch == "⊿":
+        x0, y0, size = 125, 25, 750
+        hole_x0, hole_y1 = x0 + t * (1 + math.sqrt(2)), y0 + size - t * (1 + math.sqrt(2))
+        return [
+            clockwise([(x0, y0), (x0 + size, y0 + size), (x0 + size, y0)]),
+            clockwise([(hole_x0, y0 + t), (x0 + size - t, hole_y1), (x0 + size - t, y0 + t)])[::-1],
+        ]
+    if ch in "∴∵":
+        up = 1 if ch == "∴" else -1
+        return [
+            circle_contour(500, cy + 245 * up, dot / 2),
+            circle_contour(238, cy - 245 * up, dot / 2),
+            circle_contour(762, cy - 245 * up, dot / 2),
+        ]
+    if ch in "♀♁":
+        r = 200 + h
+        contours = ring_contours(500, 800 - r, r, t) + [
+            rect_contour(500 - h, -80, 500 + h, 800 - 2 * r + h),
+            rect_contour(190, 170 - h, 810, 170 + h),
+        ]
+        return contours if ch == "♀" else flip_y(contours, 360)
+    if ch == "♂":
+        r, cx, cy = 235, 372, 236
+        e = (r - h) * math.sqrt(0.5)
+        tip = 727 - h
+        return ring_contours(cx, cy, r, t) + [
+            stroke_contour([(cx + e, cy + e), (863 - h, tip)], t),
+            stroke_contour([(570, tip), (863 - h, tip), (863 - h, 434)], t),
+        ]
+    raise ValueError(f"No outline for U+{cp:04X}")
+
+
 def tuck_tall_punct_y(y: float, cp: int) -> float:
     if cp in RECT_BRACKET_CPS:
         if y > 400:
@@ -455,7 +603,7 @@ def update_name_table(font: TTFont, style_name: str):
         6: ps_name,
         8: "Hung-Te Lin (piaip)",
         9: "Hung-Te Lin (piaip); Renzhi Li (Sarasa Gothic / Iosevka); Adobe / Google (Source Han Sans)",
-        10: f"ASCII and wide Taiwan BBS symbols derived from Sarasa Mono TC v{VERSION} for 1.0em 2:1 terminals.",
+        10: f"Derived from Sarasa Mono TC v{VERSION} for 1.0em 2:1 Taiwan BBS terminals.",
         11: "https://github.com/hungte",
         12: "https://github.com/hungte",
         13: "This Font Software is licensed under the SIL Open Font License, Version 1.1.",
@@ -479,7 +627,7 @@ def build_font(
     drop_hints: bool = False,
 ):
     cps, wide_set = get_repertoire(full)
-    font = TTFont(input_path)
+    font = TTFont(input_path, recalcTimestamp=False)
 
     # 1. Remap wide codepoints to WWID full-width glyphs directly in cmap
     wwid_map = extract_wwid_map(font)
@@ -546,6 +694,12 @@ def build_font(
     # Snapshot decomposed contours before mutating any glyph
     decomposed_cache = {gn: contours_from_glyph(decompose_to_simple(font, gn)) for gn in gname_to_cps}
 
+    math_stroke = math_dot = None
+    if full:
+        div_parts = [contour_bbox(c) for c in decomposed_cache[cmap_after[0x00F7]]]
+        math_stroke = min(box[5] for box in div_parts)
+        math_dot = max(box[5] for box in div_parts)
+
     for gname, glyph_cps in list(gname_to_cps.items()):
         cp = glyph_cps[0]
         orig_contours = decomposed_cache[gname]
@@ -594,6 +748,13 @@ def build_font(
             else:
                 contours = scale_contours_box(orig_contours, target_w, target_h, 500, tcy)
             assign_glyph(gname, glyph_cps, glyph_from_contours(contours, glyf), 1000)
+            continue
+
+        # 3b'. Half-width math & gender signs redrawn at PieTTY proportions
+        if cp in WIDE_MATH_CPS:
+            glyph = glyph_from_contours(build_wide_math(cp, math_stroke, math_dot), glyf)
+            glyph.flags[0] |= flagOverlapSimple
+            assign_glyph(gname, glyph_cps, glyph, 1000)
             continue
 
         # 3c. Analytic full-cell blocks & ANSI triangles ([0,1000] x [-140,860])
@@ -697,10 +858,10 @@ def main():
     parser.add_argument("-o", "--output", type=Path, help="Output .woff2 or .ttf path (single-file mode)")
     parser.add_argument("--sources-dir", type=Path, help="Directory containing SarasaMonoTC-*.ttf weights")
     parser.add_argument("--out-dir", type=Path, default=Path("."), help="Output directory (batch mode)")
-    parser.add_argument("--format", choices=("woff2", "ttf"), default="woff2", help="Output format in batch mode")
+    parser.add_argument("--format", choices=("woff2", "ttf"), default="woff2", help="Output format")
     parser.add_argument("--style", help="Override style name (single-file mode)")
     parser.add_argument("--weight", type=int, help="Override OS/2 usWeightClass (single-file mode)")
-    parser.add_argument("-full", "--full", action="store_true", help="Include 570 extra UAO/UTF-8 symbols (1,080 total)")
+    parser.add_argument("-full", "--full", action="store_true", help="Include the Big5 and UAO/UTF-8 symbols (1,080 codepoints)")
     parser.add_argument("--drop-hints", action="store_true", help="Strip TrueType hinting tables for smaller output")
     args = parser.parse_args()
 
@@ -725,6 +886,8 @@ def main():
         src_path = src_dir / src_name
         if not src_path.exists():
             continue
+        if args.full:
+            out_stem = out_stem.replace("sarasa-twbbs", "sarasa-twbbs-full")
         out_path = args.out_dir / f"{out_stem}.{args.format}"
         build_font(
             src_path,
