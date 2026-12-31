@@ -16,6 +16,7 @@ import {
   resolveFontStacks,
   extractFontSlotsFromFontFace,
   replaceSymMingLiu,
+  getFontStyleSlots,
   isFontAvailable,
   filterAvailableFonts,
   hasCjkGlyphs,
@@ -232,6 +233,9 @@ test("FontManager renders 3-slot selectors, live preview, device font query, and
     fs.readFileSync(path.resolve("src/_locales/en/messages.json"), "utf-8"),
   );
   for (const key of [
+    "options_fontStyle",
+    "options_fontStyle_sans",
+    "options_fontStyle_serif",
     "options_fontCjk",
     "options_fontCjk_auto",
     "options_fontAscii",
@@ -825,6 +829,33 @@ test("replaceSymMingLiu only swaps SymMingLiu and leaves other fonts alone", () 
   assert.equal(
     replaceSymMingLiu("PMingLiU,MingLiu,monospace"),
     "PMingLiU,MingLiu,monospace",
+  );
+});
+
+test("getFontStyleSlots needs both MingLiu and a preset sans font", () => {
+  const nav = { platform: "Win32", userAgent: "Windows" };
+  const slotsWith = (...fonts) =>
+    getFontStyleSlots({ checkFontAvailable: (f) => fonts.includes(f), nav });
+
+  assert.equal(slotsWith("Microsoft JhengHei"), null);
+  assert.equal(slotsWith("MingLiu", "DFKai-SB"), null);
+
+  const both = slotsWith("MingLiu", "Microsoft JhengHei");
+  assert.deepEqual(both.sans, {
+    fontCjk: "",
+    fontAscii: "Sarasa TWBBS",
+    fontSymbol: "PieTTY TWBBS Symbols",
+  });
+  assert.deepEqual(both.serif, {
+    fontCjk: "MingLiu",
+    fontAscii: "",
+    fontSymbol: "PieTTY TWBBS Symbols",
+  });
+
+  // Not in the auto fallback chain, so it must be named explicitly.
+  assert.equal(
+    slotsWith("MingLiu", "Sarasa Mono TC").sans.fontCjk,
+    "Sarasa Mono TC",
   );
 });
 

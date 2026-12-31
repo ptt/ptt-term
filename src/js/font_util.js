@@ -116,27 +116,59 @@ export function getAutoCjkFontName(customCanvas, nav) {
   return available.length > 0 ? available[0] : null;
 }
 
-export const PRESET_CJK_FONTS = [
-  "Microsoft JhengHei",
-  "PingFang TC",
-  "Heiti TC",
-  "Noto Sans Mono CJK TC",
-  "Noto Sans CJK TC",
-  "Noto Sans TC",
-  "Source Han Sans TC",
-  "Sarasa Mono TC",
-  "BiauKaiTC",
-  "BiauKai",
-  "Kaiti TC",
-  "DFKai-SB",
-  "Songti TC",
-  "Noto Serif CJK TC",
-  "Noto Serif TC",
-  "LiHei Pro",
-  "LiSong Pro",
-  "MingLiu",
-  "PMingLiU",
+export const CJK_FONT_PRESETS = [
+  { name: "Microsoft JhengHei", style: "sans-serif" },
+  { name: "PingFang TC", style: "sans-serif" },
+  { name: "Heiti TC", style: "sans-serif" },
+  { name: "Noto Sans Mono CJK TC", style: "sans-serif" },
+  { name: "Noto Sans CJK TC", style: "sans-serif" },
+  { name: "Noto Sans TC", style: "sans-serif" },
+  { name: "Source Han Sans TC", style: "sans-serif" },
+  { name: "Sarasa Mono TC", style: "sans-serif" },
+  { name: "BiauKaiTC", style: "serif" },
+  { name: "BiauKai", style: "serif" },
+  { name: "Kaiti TC", style: "serif" },
+  { name: "DFKai-SB", style: "serif" },
+  { name: "Songti TC", style: "serif" },
+  { name: "Noto Serif CJK TC", style: "serif" },
+  { name: "Noto Serif TC", style: "serif" },
+  { name: "LiHei Pro", style: "sans-serif" },
+  { name: "LiSong Pro", style: "serif" },
+  { name: "MingLiu", style: "serif" },
+  { name: "PMingLiU", style: "serif" },
 ];
+
+export const PRESET_CJK_FONTS = CJK_FONT_PRESETS.map((f) => f.name);
+
+const MINGLIU_FONT = "MingLiu";
+
+/**
+ * Slot values for the Sans-Serif / Serif buttons, or null unless both
+ * MingLiu and a preset sans font are installed.
+ */
+export function getFontStyleSlots({
+  checkFontAvailable = isFontAvailable,
+  nav,
+} = {}) {
+  if (!checkFontAvailable(MINGLIU_FONT)) return null;
+  const sansFonts = CJK_FONT_PRESETS.filter(
+    (f) => f.style === "sans-serif" && checkFontAvailable(f.name),
+  ).map((f) => f.name);
+  if (sansFonts.length === 0) return null;
+
+  // "" (auto) only reaches a sans font if the fallback chain has one installed.
+  const autoIsSans = getDefaultCjkFallback(nav).some((f) =>
+    sansFonts.includes(f),
+  );
+  return {
+    sans: {
+      fontCjk: autoIsSans ? "" : sansFonts[0],
+      fontAscii: "Sarasa TWBBS",
+      fontSymbol: SYMBOL_FONT,
+    },
+    serif: { fontCjk: MINGLIU_FONT, fontAscii: "", fontSymbol: SYMBOL_FONT },
+  };
+}
 
 export const PRESET_ASCII_FONTS = [
   "PieTTY BBS Mono",

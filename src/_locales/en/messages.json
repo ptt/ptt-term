@@ -414,6 +414,15 @@
   "options_fontPreview": {
     "message": "Font Preview"
   },
+  "options_fontStyle": {
+    "message": "Font Style"
+  },
+  "options_fontStyle_sans": {
+    "message": "Sans-serif"
+  },
+  "options_fontStyle_serif": {
+    "message": "Serif"
+  },
   "options_fontCjk": {
     "message": "CJK Font (Full-width)"
   },

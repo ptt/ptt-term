@@ -414,6 +414,15 @@
   "options_fontPreview": {
     "message": "字型預覽"
   },
+  "options_fontStyle": {
+    "message": "字體風格偏好"
+  },
+  "options_fontStyle_sans": {
+    "message": "黑體 (sans-serif)"
+  },
+  "options_fontStyle_serif": {
+    "message": "細明體 (serif)"
+  },
   "options_fontCjk": {
     "message": "中文字型（全形）"
   },

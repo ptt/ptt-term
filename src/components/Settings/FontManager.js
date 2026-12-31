@@ -17,6 +17,7 @@ import {
   formatFontOptionLabels,
   getAsciiLetterSpacingEm,
   getAutoCjkFontName,
+  getFontStyleSlots,
   getLocalizedFontName,
   hasCjkGlyphs,
   isFontAvailable,
@@ -164,6 +165,11 @@ export class FontManager extends React.Component {
         queryError: err.name === "AbortError" ? null : err.message || "Failed",
       });
     }
+  };
+
+  handleStyleSelect = (slots) => {
+    this.handleCancelCustom();
+    this.emitSlotsChange(slots);
   };
 
   handleRestoreDefault = () => {
@@ -341,6 +347,7 @@ export class FontManager extends React.Component {
     };
     const symStyle = { fontFamily: stacks.symbolFont };
 
+    const styleSlots = getFontStyleSlots();
     const autoCjkName = getAutoCjkFontName();
     const autoCjkDisplay = autoCjkName
       ? getLocalizedFontName(autoCjkName, {
@@ -374,6 +381,44 @@ export class FontManager extends React.Component {
             <span style={symStyle}>★─┐</span>
           </div>
         </div>
+
+        {styleSlots && (
+          <div className="FontManager__Field">
+            <label
+              className="control-label FontManager__Label"
+              id="fontStyleLabel"
+            >
+              {_("options_fontStyle")}
+            </label>
+            <div
+              className="PrefModal__Segmented"
+              role="radiogroup"
+              aria-labelledby="fontStyleLabel"
+            >
+              {["sans", "serif"].map((style) => {
+                const slots = styleSlots[style];
+                const isActive =
+                  fontCjk === slots.fontCjk &&
+                  fontAscii === slots.fontAscii &&
+                  fontSymbol === slots.fontSymbol;
+                return (
+                  <button
+                    key={style}
+                    type="button"
+                    role="radio"
+                    aria-checked={isActive}
+                    className={cx("PrefModal__SegmentedBtn", {
+                      "PrefModal__SegmentedBtn--active": isActive,
+                    })}
+                    onClick={() => this.handleStyleSelect(slots)}
+                  >
+                    {_(`options_fontStyle_${style}`)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {this.renderFontSelect({
           slotKey: "fontCjk",
