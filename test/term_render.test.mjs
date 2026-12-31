@@ -392,18 +392,20 @@ test('TermView cursorStyle handles blink, reverse, and blink-reverse styles', ()
   mockView.setCursorStyle('blink');
   assert.equal(mockView.cursorStyle, 'blink');
   assert.ok(mockClassList.has('cursor--blink'));
-  assert.equal(mockCursor.textContent, '_');
+  assert.equal(mockCursor.textContent, '');
+  assert.equal(mockCursor.style.height, '2px');
   assert.equal(mockCursor.style.left, '60px'); // 5 * 12
-  assert.equal(mockCursor.style.top, '239px'); // 10 * 24 - 1
+  assert.equal(mockCursor.style.top, '260px'); // 10 * 24 + (24 - 2 * 2), one bar above the bottom
 
   // 2. Steady underline mode
   mockView.setCursorStyle('underline');
   assert.equal(mockView.cursorStyle, 'underline');
   assert.ok(mockClassList.has('cursor--underline'));
   assert.equal(mockClassList.has('cursor--blink'), false);
-  assert.equal(mockCursor.textContent, '_');
+  assert.equal(mockCursor.textContent, '');
+  assert.equal(mockCursor.style.height, '2px');
   assert.equal(mockCursor.style.left, '60px');
-  assert.equal(mockCursor.style.top, '239px');
+  assert.equal(mockCursor.style.top, '260px');
 
   // 3. Reverse half-height block mode (steady)
   mockView.setCursorStyle('reverse');
@@ -4214,7 +4216,7 @@ test('IME composition input #t has higher z-order than #cursor, keeps #cursor vi
   assert.ok(indexHtml.includes('z-index:13'), 'index.html #t must have z-index:13 (higher than #cursor z-index:12)');
   assert.ok(mainCss.includes('#t {\n  z-index: 13;\n}'), 'main.css must define z-index: 13 for #t');
   assert.ok(!mainCss.includes('#t[bshow="1"] ~ #cursor'), 'main.css must NOT hide #cursor when #t[bshow="1"] so insertion point remains visible');
-  assert.ok(mainCss.includes('background-color: transparent !important;'), 'main.css must enforce transparent background on underline cursor');
+  assert.ok(/cursor--underline \{[^}]*background-color: currentColor;/.test(mainCss), 'underline cursor must be a bar in the cursor color');
   assert.ok(mainCss.includes('forced-color-adjust: none;'), 'main.css must disable forced-color-adjust on cursor');
 
   // 2. Behavioral verification in TermView during composition lifecycle

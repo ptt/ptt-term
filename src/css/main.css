@@ -26,6 +26,18 @@
   unicode-range: U+0020-007E;
 }
 
+/* Sets only the baseline of a row. CJK fonts put it too low in a 1em row, which
+   cuts the descenders of the last one. */
+@font-face {
+  font-family: "BBS Baseline";
+  src: url("../fonts/pietty-bbs-mono-ascii.woff2") format("woff2");
+  font-weight: 100 900;
+  unicode-range: U+0020;
+  ascent-override: 82%;
+  descent-override: 18%;
+  line-gap-override: 0%;
+}
+
 /* Full-width letters and digits are left out so they match the CJK font.
    U+0020 has no glyph here, but without it browsers take the baseline from the
    next font in the list and shift every block down. */
@@ -117,8 +129,7 @@
 
 #cursor.cursor--underline {
   display: block;
-  background-color: transparent !important;
-  background: transparent !important;
+  background-color: currentColor;
   mix-blend-mode: normal;
   pointer-events: none;
 }
@@ -222,6 +233,11 @@ span[data-type="termline"],
   display: block;
   height: var(--term-chh, auto);
   line-height: var(--term-chh, 100%);
+}
+
+span[data-type="termline"],
+#easyReadingOverlay span[data-type="termline"] {
+  font-family: "BBS Baseline", var(--font-cjk, var(--font-face)) !important;
 }
 
 /* An inline background is as tall as the font (1.3em+ for most CJK fonts) and

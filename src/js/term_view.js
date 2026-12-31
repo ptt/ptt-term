@@ -1069,9 +1069,9 @@ export class TermView extends EventEmitter {
 
     if (shape === 'underline') {
       this.cursor.classList.add('cursor--underline');
-      this.cursor.textContent = '_';
-      this.cursor.style.width = '';
-      this.cursor.style.height = '0px';
+      this.cursor.textContent = '';
+      if (this.chw) this.cursor.style.width = this.chw + 'px';
+      if (this.chh) this.cursor.style.height = Math.max(1, Math.round(this.chh / 12)) + 'px';
     } else if (shape === 'ibeam') {
       this.cursor.classList.add('cursor--ibeam');
       this.cursor.textContent = '';
@@ -1166,9 +1166,13 @@ export class TermView extends EventEmitter {
       if (this.chh) this.cursor.style.height = this.chh + 'px';
     } else {
       // underline
-      const topOffset = -this.scaleY;
+      const thickness = Math.max(1, Math.round(this.chh / 12));
+      // Leave a gap below, or the bar merges with the next row.
+      const topOffset = (this.chh - thickness * 2) * this.scaleY;
       this.cursor.style.left = pos[0] + 'px';
       this.cursor.style.top = (pos[1] + topOffset) + 'px';
+      if (this.chw) this.cursor.style.width = this.chw + 'px';
+      this.cursor.style.height = thickness + 'px';
       this.cursor.style.color = termInvColors[bg];
     }
     this.updateInputBufferPos();
