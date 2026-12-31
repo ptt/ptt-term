@@ -23,7 +23,7 @@ export function parseFontList(fontFaceStr) {
 
 /**
  * Serializes an array of font names into a valid CSS font-family string.
- * Quotes font names that contain spaces or special characters if not already quoted.
+ * Quotes font names that are not plain CSS identifiers.
  *
  * @param {string[]} fontList - e.g. ["MingLiu", "Noto Sans Mono CJK TC", "monospace"]
  * @returns {string} e.g. "MingLiu, 'Noto Sans Mono CJK TC', monospace"
@@ -42,7 +42,8 @@ export function serializeFontList(fontList) {
       ) {
         return trimmed;
       }
-      if (/[ \t\r\n]/.test(trimmed)) {
+      // Names like "jf-openhuninn-2.1" are invalid CSS unless quoted.
+      if (!/^-?[a-z_\u0080-\uffff][\w\u0080-\uffff-]*$/i.test(trimmed)) {
         return `'${trimmed}'`;
       }
       return trimmed;

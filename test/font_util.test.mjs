@@ -829,3 +829,15 @@ test("migrateLegacyFontFace migrates SymMingLiu and MingLiu/PMingLiU cleanly acr
     null,
   );
 });
+
+test("serializeFontList quotes names with spaces and preserves existing quotes", () => {
+  const list = [
+    "MingLiu",
+    "Noto Sans Mono CJK TC",
+    '"PingFang TC"',
+    "monospace",
+  ];
+  const expected =
+    "MingLiu, 'Noto Sans Mono CJK TC', \"PingFang TC\", monospace";
+  assert.equal(serializeFontList(list), expected);
+});
