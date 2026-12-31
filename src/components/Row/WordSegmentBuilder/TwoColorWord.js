@@ -1,5 +1,6 @@
 import cx from "classnames";
 import { forceWidthStyle } from "./ForceWidthWord";
+import { isBbsSymbolChar } from "../../../js/font_util";
 
 /**
  * TwoColorWord implements the two-color-word effect,
@@ -26,7 +27,8 @@ export const TwoColorWord = ({ colorLead, colorTail, forceWidth, text }) => (
       {
         qq: colorLead.blink,
         rqq: colorTail.blink,
-        wpadding: forceWidth
+        wpadding: forceWidth,
+        "term-bbs-sym": isBbsSymbolChar(String(text))
       }
     )}
     style={forceWidthStyle(forceWidth)}

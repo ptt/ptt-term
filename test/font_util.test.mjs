@@ -86,6 +86,7 @@ test("symbol font covers wide symbols but never ASCII or full-width letters", ()
 
   const css = fs.readFileSync(path.resolve("src/css/main.css"), "utf-8");
   const face = css.match(/@font-face \{\s*font-family: "PieTTY TWBBS Symbols"[^}]*\}/)[0];
+  assert.match(face, /U\+0020,/, "U+0020 makes its own metrics set the baseline");
   const ranges = [...face.matchAll(/U\+([0-9A-F]+)-([0-9A-F]+)/g)].map((m) => [
     parseInt(m[1], 16),
     parseInt(m[2], 16),

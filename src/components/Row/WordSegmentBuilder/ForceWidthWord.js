@@ -1,3 +1,6 @@
+import cx from "classnames";
+import { isBbsSymbolChar } from "../../../js/font_util";
+
 export const forceWidthStyle = (forceWidth, cols = 2) =>
   typeof forceWidth === "number"
     ? {
@@ -10,7 +13,12 @@ export const forceWidthStyle = (forceWidth, cols = 2) =>
     : undefined;
 
 export const ForceWidthWord = ({ forceWidth, cols = 2, inner }) => (
-  <span className="wpadding" style={forceWidthStyle(forceWidth, cols)}>
+  <span
+    className={cx("wpadding", {
+      "term-bbs-sym": cols === 2 && isBbsSymbolChar(inner)
+    })}
+    style={forceWidthStyle(forceWidth, cols)}
+  >
     {inner}
   </span>
 );
