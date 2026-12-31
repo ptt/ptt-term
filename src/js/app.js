@@ -12,7 +12,7 @@ import { setupI18n } from './i18n';
 import { setTimer, parseConnectUrl } from './util';
 import { hasWebKitImeQuirk, shouldPreserveDomSelection } from './quirks';
 import { setTerminalBellEnabled, setWindowFocused, isWindowFocused, playTerminalBell } from './bell.js';
-import { DEFAULT_PREFS, getDefaultFontSize, normalizeFontSymbol, normalizeFontWeight, normalizeMouseButtonAction, readValuesWithDefault, writeValues } from './pref.js';
+import { DEFAULT_PREFS, getDefaultFontSize, normalizeFontWeight, normalizeMouseButtonAction, readValuesWithDefault, writeValues } from './pref.js';
 import { applyColorScheme } from './color_schemes.js';
 import AppOverlay from '../components/AppOverlay';
 import { getSite } from './sites';
@@ -1195,8 +1195,7 @@ export class App extends EventEmitter {
         case 'fontCjk':
         case 'fontAscii':
         case 'fontSymbol': {
-          const nextVal = key === 'fontSymbol' ? normalizeFontSymbol(value) : (value || '');
-          this.view.setFontSlots({ [key]: nextVal });
+          this.view.setFontSlots({ [name]: value || '' });
           if (!this._batchUpdatingPrefs) {
             this.view.redraw(true);
           }
@@ -1243,8 +1242,8 @@ export class App extends EventEmitter {
           break;
       }
     } catch (e) {
-      // eats all errors
-      return;
+      // One bad preference must not stop the others.
+      console.error(`Failed to apply preference ${name}:`, e);
     }
   }
 

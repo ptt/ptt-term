@@ -737,3 +737,27 @@ test('normalizeFontWeight and readValuesWithDefault handle 200/300/400/600 weigh
     globalThis.window = originalWindow;
   }
 });
+
+// Issue #66: a ReferenceError in here was swallowed, so saved fonts never reached the view.
+test('App.onPrefChange applies every saved font preference to the view', () => {
+  const src = fs.readFileSync(new URL('../src/js/app.js', import.meta.url), 'utf-8');
+  const body = src.match(/\n  onPrefChange\(name, value\) \{[\s\S]*?\n  \}\n/)?.[0];
+  assert.ok(body, 'onPrefChange must exist');
+  const errors = [];
+  const { onPrefChange } = new Function(
+    'getActiveFontWeight',
+    'console',
+    `return { ${body.trim()} };`
+  )((prefs) => prefs.fontWeight, { error: (...args) => errors.push(args) });
+
+  const slots = {};
+  const saved = { fontCjk: 'MingLiu', fontAscii: 'Consolas', fontSymbol: 'none' };
+  const app = {
+    emit() {},
+    prefValues: saved,
+    view: { setFontSlots: (patch) => Object.assign(slots, patch), redraw() {} },
+  };
+  for (const [name, value] of Object.entries(saved)) onPrefChange.call(app, name, value);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(slots, saved);
+});
