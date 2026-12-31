@@ -9,7 +9,7 @@ import { _ } from './i18n';
 import { setTimer } from './util';
 import { hasWebKitImeQuirk, shouldPreserveDomSelection } from './quirks';
 import { wcwidth, wcswidth, stringWidth } from './string_util';
-import { DEFAULT_PREFS, getDefaultFontSize, normalizeFontSymbol, normalizeFontWeight } from './pref.js';
+import { DEFAULT_PREFS, getActiveFontWeight, getDefaultFontSize, normalizeFontSymbol, normalizeFontWeight } from './pref.js';
 import { getAsciiLetterSpacingEm, getAsciiWidthRatio, parseFontList, resolveFontStacks } from './font_util.js';
 
 const DEFINE_INPUT_BUFFER_SIZE = 12;
@@ -109,13 +109,13 @@ export class TermView extends EventEmitter {
   this.fontCjk = DEFAULT_PREFS.fontCjk;
   this.fontAscii = DEFAULT_PREFS.fontAscii;
   this.fontSymbol = DEFAULT_PREFS.fontSymbol;
-  this.fontWeight = DEFAULT_PREFS.fontWeight;
+  this.fontWeight = getActiveFontWeight(DEFAULT_PREFS);
   this.setFontSlots({
     fontCjk: DEFAULT_PREFS.fontCjk,
     fontAscii: DEFAULT_PREFS.fontAscii,
     fontSymbol: DEFAULT_PREFS.fontSymbol,
   });
-  this.setFontWeight(DEFAULT_PREFS.fontWeight);
+  this.setFontWeight(this.fontWeight);
   this.fixedResize(this.fontSizePx);
 
   if (typeof document !== 'undefined' && document.fonts) {

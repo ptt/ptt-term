@@ -80,6 +80,7 @@ export const DEFAULT_PREFS = {
   fontAscii: "PieTTY BBS Mono",
   fontSymbol: "PieTTY BBS Mono",
   fontWeight: 300,
+  fontWeightMobile: 400,
   fontSize: 24,
   fontSizePortrait: 16,
   termSize: { cols: 80, rows: 24 },
@@ -89,9 +90,9 @@ export const DEFAULT_PREFS = {
 
 export const FONT_WEIGHT_OPTIONS = [200, 300, 400, 600];
 
-export const normalizeFontWeight = (value) => {
+export const normalizeFontWeight = (value, fallback = DEFAULT_PREFS.fontWeight) => {
   const n = Number(value);
-  return FONT_WEIGHT_OPTIONS.includes(n) ? n : DEFAULT_PREFS.fontWeight;
+  return FONT_WEIGHT_OPTIONS.includes(n) ? n : fallback;
 };
 
 export const normalizeFontSymbol = (value) => {
@@ -114,6 +115,14 @@ export const isMobileEnvironment = () => {
   return (
     /iPad|iPhone|iPod|Android|Mobile/i.test(ua) || isIPadOS
   );
+};
+
+export const getFontWeightPrefKey = () =>
+  isMobileEnvironment() ? "fontWeightMobile" : "fontWeight";
+
+export const getActiveFontWeight = (prefs) => {
+  const key = getFontWeightPrefKey();
+  return normalizeFontWeight(prefs?.[key], DEFAULT_PREFS[key]);
 };
 
 export const isStandaloneMode = () => {
@@ -357,6 +366,10 @@ export const getDefaultPrefs = () => {
       parseInt(customDefaults.liveUpdateInterval, 10) || DEFAULT_PREFS.liveUpdateInterval
     ),
     fontWeight: normalizeFontWeight(customDefaults.fontWeight),
+    fontWeightMobile: normalizeFontWeight(
+      customDefaults.fontWeightMobile,
+      DEFAULT_PREFS.fontWeightMobile
+    ),
   };
 };
 
@@ -436,6 +449,10 @@ export const readValuesWithDefault = () => {
       prefs.minimumContrast = Math.max(0, Math.min(100, Math.round(saved.minimumContrast)));
     }
     prefs.fontWeight = normalizeFontWeight(prefs.fontWeight);
+    prefs.fontWeightMobile = normalizeFontWeight(
+      prefs.fontWeightMobile,
+      DEFAULT_PREFS.fontWeightMobile
+    );
     const hasExplicitSlots =
       saved &&
       (saved.fontCjk !== undefined ||

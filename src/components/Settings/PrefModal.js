@@ -8,6 +8,8 @@ import {
   DEFAULT_PREFS,
   PREF_STORAGE_KEY,
   MOUSE_NAV_KEYS,
+  getActiveFontWeight,
+  getFontWeightPrefKey,
   normalizeFontWeight,
   normalizeMouseButtonAction,
   getDefaultPrefs,
@@ -800,7 +802,11 @@ export class PrefModal extends React.Component {
   handleFontWeightChange = (weight) => {
     const normalized = normalizeFontWeight(weight);
     this.setState((prevState) => ({
-      values: changeNestedValue(prevState.values, "fontWeight", normalized),
+      values: changeNestedValue(
+        prevState.values,
+        getFontWeightPrefKey(),
+        normalized
+      ),
     }));
     if (this.props.app?.view?.setFontWeight) {
       this.props.app.view.setFontWeight(normalized);
@@ -1571,7 +1577,7 @@ export class PrefModal extends React.Component {
                       fontCjk={values.fontCjk}
                       fontAscii={values.fontAscii}
                       fontSymbol={values.fontSymbol}
-                      fontWeight={normalizeFontWeight(values.fontWeight)}
+                      fontWeight={getActiveFontWeight(values)}
                       onSlotsChange={this.handleFontSlotsChange}
                       onWeightChange={this.handleFontWeightChange}
                     />

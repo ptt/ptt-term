@@ -4,6 +4,7 @@ import { _, getActiveLocale } from "../../js/i18n";
 import {
   DEFAULT_PREFS,
   FONT_WEIGHT_OPTIONS,
+  getActiveFontWeight,
   normalizeFontSymbol,
   normalizeFontWeight,
 } from "../../js/pref";
@@ -177,7 +178,7 @@ export class FontManager extends React.Component {
       fontSymbol: DEFAULT_PREFS.fontSymbol,
     });
     if (this.props.onWeightChange) {
-      this.props.onWeightChange(DEFAULT_PREFS.fontWeight);
+      this.props.onWeightChange(getActiveFontWeight(DEFAULT_PREFS));
     }
   };
 

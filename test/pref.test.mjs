@@ -8,6 +8,7 @@ import {
   PREF_STORAGE_KEY,
   STORAGE_KEY_ANTI_IDLE_RESET,
   STORAGE_KEY_FONT_TWBBS_MIGRATION,
+  getActiveFontWeight,
   getDefaultFontSize,
   getDefaultPrefs,
   normalizeFontWeight,
@@ -689,6 +690,27 @@ test('readValuesWithDefault performs one-off fontFace migration to PieTTY BBS Mo
     assert.equal(afterManual.fontFace, 'MingLiu, SymMingLiu, monospace');
   } finally {
     globalThis.window = originalWindow;
+  }
+});
+
+test('getActiveFontWeight uses a separate weight on mobile', () => {
+  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const originalWindow = globalThis.window;
+  const setUa = (userAgent) =>
+    Object.defineProperty(globalThis, 'navigator', { value: { userAgent }, configurable: true });
+  try {
+    globalThis.window = { localStorage: new MockLocalStorage() };
+    updatePrefs({ fontWeight: 300 });
+    setUa('Mozilla/5.0 (Windows NT 10.0)');
+    assert.equal(getActiveFontWeight(readValuesWithDefault()), 300);
+    setUa('Mozilla/5.0 (iPhone)');
+    assert.equal(getActiveFontWeight(readValuesWithDefault()), 400);
+    updatePrefs({ fontWeightMobile: 600 });
+    assert.equal(getActiveFontWeight(readValuesWithDefault()), 600);
+  } finally {
+    globalThis.window = originalWindow;
+    if (originalNavigator) Object.defineProperty(globalThis, 'navigator', originalNavigator);
+    else delete globalThis.navigator;
   }
 });
 

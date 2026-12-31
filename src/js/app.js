@@ -12,7 +12,7 @@ import { setupI18n } from './i18n';
 import { setTimer, parseConnectUrl } from './util';
 import { hasWebKitImeQuirk, shouldPreserveDomSelection } from './quirks';
 import { setTerminalBellEnabled, setWindowFocused, isWindowFocused, playTerminalBell } from './bell.js';
-import { DEFAULT_PREFS, getDefaultFontSize, normalizeFontWeight, normalizeMouseButtonAction, readValuesWithDefault, writeValues } from './pref.js';
+import { DEFAULT_PREFS, getDefaultFontSize, getActiveFontWeight, normalizeMouseButtonAction, readValuesWithDefault, writeValues } from './pref.js';
 import { applyColorScheme } from './color_schemes.js';
 import AppOverlay from '../components/AppOverlay';
 import { getSite } from './sites';
@@ -1201,8 +1201,9 @@ export class App extends EventEmitter {
           }
           break;
         }
-        case 'fontWeight': {
-          this.view.setFontWeight(normalizeFontWeight(value));
+        case 'fontWeight':
+        case 'fontWeightMobile': {
+          this.view.setFontWeight(getActiveFontWeight(this.prefValues));
           if (!this._batchUpdatingPrefs) {
             this.view.redraw(true);
           }
