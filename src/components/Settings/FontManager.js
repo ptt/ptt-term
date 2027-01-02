@@ -467,7 +467,9 @@ export class FontManager extends React.Component {
             {SYMBOL_FONT_OPTIONS.map((opt) => {
               const isActive = fontSymbol === opt;
               const optLabel =
-                opt === "none" ? _("options_fontSymbol_none") : opt;
+                opt === "none"
+                  ? _("options_fontSymbol_none")
+                  : getLocalizedFontName(opt, { locale });
               return (
                 <button
                   key={opt}

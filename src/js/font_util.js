@@ -200,6 +200,9 @@ export const SYMBOL_FONT = "PieTTY TWBBS Symbols";
 export const SYMBOL_FONT_OPTIONS = [SYMBOL_FONT, "none"];
 
 export const WELL_KNOWN_ZH_TW_FONT_NAMES = {
+  // Bundled
+  [SYMBOL_FONT.toLowerCase()]: "PieTTY台灣BBS符號",
+
   // Windows built-in
   "microsoft jhenghei": "微軟正黑體",
   "microsoft jhenghei ui": "微軟正黑體 UI",

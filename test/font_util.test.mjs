@@ -923,3 +923,9 @@ test("serializeFontList quotes names that are not CSS identifiers", () => {
     "'jf-openhuninn-2.1', 細明體, MingLiu, '3270'",
   );
 });
+
+test("symbol font has a Traditional Chinese display name", () => {
+  const [font] = SYMBOL_FONT_OPTIONS;
+  assert.equal(getLocalizedFontName(font, { locale: "zh_TW" }), "PieTTY台灣BBS符號");
+  assert.equal(getLocalizedFontName(font, { locale: "en" }), "PieTTY TWBBS Symbols");
+});
