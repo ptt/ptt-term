@@ -12,6 +12,8 @@ python3 build_sarasa_twbbs.py --sources-dir sources --out-dir .
 
 Use `--format ttf --out-dir DIR` for installable fonts.
 
+`build_font_probe.py` prints the tiny font embedded in `src/js/font_util.js`, which detects whether a font is installed.
+
 | Upstream | Files | Version |
 | --- | --- | --- |
 | [Inconsolata](https://github.com/googlefonts/Inconsolata/tree/39212f90dae56b526abc65121a7039a542eb11f9/fonts/ttf) | `Inconsolata-{ExtraLight,Light,Regular,SemiBold}.ttf` | 3.100 |

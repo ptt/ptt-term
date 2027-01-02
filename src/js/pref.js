@@ -6,6 +6,7 @@ import {
 import {
   extractFontSlotsFromFontFace,
   replaceSymMingLiu,
+  resetMissingFontSlots,
   resolveFontStacks,
   SYMBOL_FONT,
   SYMBOL_FONT_OPTIONS,
@@ -452,6 +453,11 @@ export const readValuesWithDefault = () => {
       prefs.fontSymbol = extracted.fontSymbol;
     } else {
       prefs.fontSymbol = normalizeFontSymbol(prefs.fontSymbol);
+    }
+    const availableSlots = resetMissingFontSlots(prefs, defaults);
+    if (Object.keys(availableSlots).some((key) => availableSlots[key] !== prefs[key])) {
+      Object.assign(prefs, availableSlots);
+      prefs.fontFace = resolveFontStacks(prefs).fontFace;
     }
     if (isStandaloneMode()) {
       prefs.enablePwaPrompt = false;

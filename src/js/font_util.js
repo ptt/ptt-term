@@ -560,6 +560,28 @@ export function extractFontSlotsFromFontFace(fontFace) {
   return { fontCjk, fontAscii, fontSymbol };
 }
 
+/**
+ * Resets slots whose font is missing on this device to the defaults. Slots that
+ * followed a missing CJK font are reset too, as they have nothing to follow.
+ */
+export function resetMissingFontSlots(
+  { fontCjk, fontAscii, fontSymbol },
+  defaults,
+  { checkFontAvailable = isFontAvailable } = {},
+) {
+  const isMissing = (font) => Boolean(font) && !checkFontAvailable(font);
+  const cjkMissing = isMissing(fontCjk);
+  return {
+    fontCjk: cjkMissing ? defaults.fontCjk : fontCjk,
+    fontAscii:
+      isMissing(fontAscii) || (cjkMissing && !fontAscii)
+        ? defaults.fontAscii
+        : fontAscii,
+    fontSymbol:
+      cjkMissing && fontSymbol === "none" ? defaults.fontSymbol : fontSymbol,
+  };
+}
+
 /** SymMingLiu is no longer bundled; the symbol font takes its place. */
 export function replaceSymMingLiu(fontFace) {
   const list = parseFontList(fontFace);
@@ -573,9 +595,48 @@ export function replaceSymMingLiu(fontFace) {
   );
 }
 
+// Built by src/fonts/build_font_probe.py: "A" and U+6C38, both 3em wide.
+const FONT_PROBE_TTF =
+  "AAEAAAAKAIAAAwAgT1MvMkE4vzQAAAEoAAAAYGNtYXDYQJSmAAABkAAAADxnbHlmAAAAAA" +
+  "AAAdQAAAABaGVhZCoNE+AAAACsAAAANmhoZWEDIgryAAAA5AAAACRobXR4C7gAAAAAAYgA" +
+  "AAAGbG9jYQAAAAAAAAHMAAAABm1heHAAAwACAAABCAAAACBuYW1lOQxV8QAAAdgAAABacG" +
+  "9zdAADAAAAAAI0AAAAIAABAAAAAQAAjrMLzF8PPPUAAwPoAAAAAOV7aYAAAAAA5XtpgAAA" +
+  "AAAAAAAAAAAAAwACAAAAAAAAAAEAAAMg/zgAAAu4AAAAAAAAAAEAAAAAAAAAAAAAAAAAAA" +
+  "ABAAEAAAACAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwu4AZAABQAEAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABCAAAAAAAAAAAAAAAPz8/PwAAAEFsOAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAALuAAAAAAAAAAAAAIAAAADAAAAFAADAAEAAAAU" +
+  "AAQAKAAAAAYABAABAAIAQWw4//8AAABBbDj////Ak8kAAQAAAAAAAAAAAAAAAAAAAAAAAA" +
+  "AAAAQANgABAAAAAAABAAUAAAABAAAAAAACAAcABQADAAEECQABAAoADAADAAEECQACAA4A" +
+  "FnByb2JlUmVndWxhcgBwAHIAbwBiAGUAUgBlAGcAdQBsAGEAcgAAAAMAAAAAAAAAAAAAAA" +
+  "AAAAAAAAAAAAAAAAAAAAAAAAA=";
+const FONT_PROBE_FAMILY = "ptt-term-font-probe";
+let fontProbe = null;
+
 /**
- * Checks whether a font family is available on the system using 2D Canvas
- * text measurement comparison against CSS generic fallback families.
+ * Exact check: the probe's width shows up only when the font lacks the glyph.
+ * Returns null if the browser has not loaded the probe font.
+ */
+function probeFont(escapedName, ctx) {
+  if (typeof FontFace === "undefined" || !document.fonts?.add) return null;
+  try {
+    if (!fontProbe) {
+      const bytes = Uint8Array.from(atob(FONT_PROBE_TTF), (c) =>
+        c.charCodeAt(0),
+      );
+      fontProbe = new FontFace(FONT_PROBE_FAMILY, bytes.buffer);
+      document.fonts.add(fontProbe);
+    }
+    if (fontProbe.status !== "loaded") return null;
+    ctx.font = `100px "${escapedName}", "${FONT_PROBE_FAMILY}"`;
+    return ["A", "\u6c38"].some((ch) => ctx.measureText(ch).width < 250);
+  } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * Checks whether a font family is available on the system with a probe font, or
+ * by comparing text widths with the CSS generic families if that fails.
  *
  * @param {string} fontName - Font family name to check
  * @param {HTMLCanvasElement} [customCanvas] - Optional canvas element for testing
@@ -641,6 +702,9 @@ export function isFontAvailable(fontName, customCanvas) {
   const testString = "mmmmmmmmmmlliWW10中文字體測試繁體";
   const fontSize = "72px";
   const escaped = trimmed.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+
+  const probed = typeof document === "undefined" ? null : probeFont(escaped, ctx);
+  if (probed !== null) return probed;
 
   for (const fb of fallbacks) {
     ctx.font = `${fontSize} ${fb}`;

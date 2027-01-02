@@ -772,3 +772,29 @@ test('App.onPrefChange applies every saved font preference to the view', () => {
   assert.deepEqual(errors, []);
   assert.deepEqual(slots, saved);
 });
+
+test('readValuesWithDefault shows defaults for fonts this device lacks without rewriting storage', () => {
+  const originalWindow = globalThis.window;
+  const originalDocument = globalThis.document;
+  try {
+    const mockStorage = new MockLocalStorage();
+    globalThis.window = { localStorage: mockStorage };
+    // Every font measures the same as the generic fallbacks: nothing is installed.
+    globalThis.document = {
+      createElement: () => ({ getContext: () => ({ measureText: () => ({ width: 1 }) }) }),
+    };
+    // The default before 2026-12-30, stored by closing the settings dialog once.
+    updatePrefs({ fontFace: "MingLiu,SymMingLiu,'Noto Sans Mono CJK TC','PingFang TC',monospace" });
+    const before = mockStorage.getItem(PREF_STORAGE_KEY);
+    const prefs = readValuesWithDefault();
+    assert.equal(prefs.fontCjk, DEFAULT_PREFS.fontCjk);
+    assert.equal(prefs.fontAscii, DEFAULT_PREFS.fontAscii);
+    assert.equal(prefs.fontSymbol, DEFAULT_PREFS.fontSymbol);
+    assert.ok(prefs.fontFace.startsWith("'PieTTY BBS Mono'"));
+    assert.equal(mockStorage.getItem(PREF_STORAGE_KEY), before);
+  } finally {
+    globalThis.window = originalWindow;
+    if (originalDocument === undefined) delete globalThis.document;
+    else globalThis.document = originalDocument;
+  }
+});

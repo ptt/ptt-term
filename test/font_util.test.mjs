@@ -16,6 +16,7 @@ import {
   resolveFontStacks,
   extractFontSlotsFromFontFace,
   replaceSymMingLiu,
+  resetMissingFontSlots,
   getFontStyleSlots,
   isFontAvailable,
   filterAvailableFonts,
@@ -831,6 +832,62 @@ test("replaceSymMingLiu only swaps SymMingLiu and leaves other fonts alone", () 
     replaceSymMingLiu("PMingLiU,MingLiu,monospace"),
     "PMingLiU,MingLiu,monospace",
   );
+});
+
+test("isFontAvailable trusts the probe font over width comparison", () => {
+  const original = { document: globalThis.document, FontFace: globalThis.FontFace };
+  const glyphs = { "CJK Only": "\u6c38", "ASCII Only": "A" };
+  const ctx = {
+    font: "",
+    measureText(ch) {
+      const [first] = parseFontList(this.font.replace(/^\S+ /, ""));
+      return { width: glyphs[first] === ch ? 100 : 300 };
+    },
+  };
+  try {
+    globalThis.FontFace = class {
+      constructor(family) {
+        this.family = family;
+        this.status = "loaded";
+      }
+    };
+    globalThis.document = {
+      fonts: new Set(),
+      createElement: () => ({ getContext: () => ctx }),
+    };
+    assert.equal(isFontAvailable("CJK Only"), true);
+    assert.equal(isFontAvailable("ASCII Only"), true);
+    assert.equal(isFontAvailable("Missing"), false);
+    assert.deepEqual(filterAvailableFonts(["Missing", "CJK Only"]), ["CJK Only"]);
+  } finally {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
+test("resetMissingFontSlots resets missing fonts and whatever followed them", () => {
+  const defaults = {
+    fontCjk: "",
+    fontAscii: "PieTTY BBS Mono",
+    fontSymbol: "PieTTY TWBBS Symbols",
+  };
+  const reset = (fontCjk, fontAscii, fontSymbol, ...installed) =>
+    Object.values(
+      resetMissingFontSlots({ fontCjk, fontAscii, fontSymbol }, defaults, {
+        checkFontAvailable: (f) => installed.includes(f),
+      }),
+    );
+  const all = Object.values(defaults);
+
+  assert.deepEqual(reset("MingLiu", "", "none", "MingLiu"), ["MingLiu", "", "none"]);
+  assert.deepEqual(reset("MingLiu", "", "none"), all);
+  // An installed ASCII font was not following, so it stays.
+  assert.deepEqual(reset("MingLiu", "Menlo", "none", "Menlo"), ["", "Menlo", all[2]]);
+  assert.deepEqual(reset("Heiti TC", "Consolas", "none", "Heiti TC"), ["Heiti TC", all[1], "none"]);
+  // Following the automatic CJK font is a valid choice.
+  assert.deepEqual(reset("", "", "none"), ["", "", "none"]);
 });
 
 test("getFontStyleSlots needs both MingLiu and a preset sans font", () => {
